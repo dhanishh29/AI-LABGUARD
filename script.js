@@ -202,6 +202,40 @@ async function writeCachedPPEModel(modelBytes){
   });
 }
 
+async function downloadPPEModelBytes(){
+  const response=await fetch(PPE_MODEL_URL,{mode:'cors',cache:'force-cache'});
+  if(!response.ok)throw new Error('Could not download the PPE model (HTTP '+response.status+').');
+  const advertisedBytes=Number(response.headers.get('content-length'))||42.8*1024*1024;
+  if(!response.body||!response.body.getReader){
+    const buffer=await response.arrayBuffer();
+    return new Uint8Array(buffer);
+  }
+  const reader=response.body.getReader();
+  const chunks=[];
+  let received=0,lastPaint=0;
+  while(true){
+    const part=await reader.read();
+    if(part.done)break;
+    if(part.value){
+      chunks.push(part.value);
+      received+=part.value.byteLength;
+      const now=Date.now();
+      if(now-lastPaint>=350){
+        lastPaint=now;
+        const percent=Math.min(99,Math.round(received/advertisedBytes*100));
+        const receivedMb=(received/1024/1024).toFixed(1);
+        const totalMb=(advertisedBytes/1024/1024).toFixed(1);
+        $('visionEngineStatus').textContent='DOWNLOADING PPE MODEL · '+percent+'%';
+        $('demoAlert').textContent='Downloading AI model: '+receivedMb+' MB of '+totalMb+' MB ('+percent+'%). The download is saved on this device for later visits.';
+      }
+    }
+  }
+  const modelBytes=new Uint8Array(received);
+  let offset=0;
+  for(const chunk of chunks){modelBytes.set(chunk,offset);offset+=chunk.byteLength}
+  return modelBytes;
+}
+
 async function loadObjectModel(){
   if(objectModel)return true;
   if(objectModelLoadPromise)return objectModelLoadPromise;
@@ -227,9 +261,7 @@ async function loadObjectModel(){
     }else{
       $('demoAlert').textContent='Downloading the PPE ONNX model (~43 MB) to this browser for first-time setup…';
       $('visionEngineStatus').textContent='DOWNLOADING ON-DEVICE PPE MODEL';
-      const response=await fetch(PPE_MODEL_URL,{mode:'cors',cache:'force-cache'});
-      if(!response.ok)throw new Error('Could not download the PPE model (HTTP '+response.status+').');
-      modelBytes=new Uint8Array(await response.arrayBuffer());
+      modelBytes=await downloadPPEModelBytes();
       if(modelBytes.byteLength<1024*1024)throw new Error('The downloaded PPE model file is incomplete or invalid.');
       try{
         await writeCachedPPEModel(modelBytes);
