@@ -152,7 +152,7 @@
             <div class="camera-controls"><button class="button button-light" id="startCamera">Use laptop camera</button><button class="button button-light" id="stopCamera" disabled>Stop camera</button><span id="cameraStatusText">Use your Mac built-in FaceTime camera or connected USB webcam</span></div>
             <div class="demo-inspector">
               <div class="demo-inspector-head"><b>LIVE WEBCAM ANALYSIS</b><span>LOCAL PPE YOLO MODEL</span></div>
-              <p>Use your Mac laptop camera to detect supported everyday objects and draw live bounding boxes. This general model does not identify missing PPE, smoke, fire or spills.</p>
+              <p>Live server-side YOLO analysis is limited to three PPE categories: safety goggles, gloves and face masks. Red boxes flag the model's corresponding NO- classes; verify every result visually.</p>
               <div class="demo-inspector-buttons">
                 <button type="button" data-vision-demo="ppe">Missing goggles</button>
                 <button type="button" data-vision-demo="smoke">Possible smoke</button>
@@ -164,10 +164,10 @@
           </article>
           <article class="surface modules-card">
             <div class="surface-heading"><div><div class="section-index">MODEL STATUS</div><h3>Detection modules</h3></div><span class="tiny-symbol">◎</span></div>
-            <div class="module-row"><span class="module-code">YO</span><div><b>YOLO object detection</b><small>PPE and selected object classes</small></div><span class="module-state">BROWSER MODEL</span></div>
+            <div class="module-row"><span class="module-code">YO</span><div><b>YOLO object detection</b><small>Goggles, gloves, masks and missing-PPE classes</small></div><span class="module-state">SERVER MODEL</span></div>
             <div class="module-row"><span class="module-code">PS</span><div><b>Pose estimation</b><small>Posture and movement analysis</small></div><span class="module-state">PLANNED</span></div>
             <div class="module-row"><span class="module-code">AV</span><div><b>Visual anomaly review</b><small>Smoke / flame cues for verification</small></div><span class="module-state">PLANNED</span></div>
-            <div class="module-note">The live camera preview works independently. AI detection is still inactive until a trained model is integrated and validated.</div>
+            <div class="module-note">Live YOLO inference checks goggles, gloves and face masks only. The model can make mistakes; this academic demo requires human verification and is not a certified safety system.</div>
           </article>
         </div>
         <div class="examples-heading">
