@@ -1,7 +1,7 @@
 AI-LABGUARD — THIRD-PARTY MODEL ATTRIBUTION
 
 Model
-- Name: SafetyVision YOLOv8 PPE Detection (v2, 640 input)
+- Name: SafetyVision YOLOv8 PPE Detection (v2, 896 input)
 - Author / Hugging Face account: ayushgupta7777
 - Model repository: https://huggingface.co/ayushgupta7777/safetyvision-yolov8
 - Model file used: v2/best_896.onnx (~42.8 MB)
