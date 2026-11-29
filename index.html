@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="AI-LABGUARD laboratory safety monitoring project dashboard demonstration.">
+  <title>AI-LABGUARD — Safety Operations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#overview" aria-label="AI-LABGUARD home">
+      <span class="brand-symbol"><i></i><i></i><i></i></span>
+      <span class="brand-copy"><b>AI-LABGUARD</b><small>SAFETY INTELLIGENCE</small></span>
+    </a>
+    <div class="nav-caption">WORKSPACE</div>
+    <nav class="nav" aria-label="Main navigation">
+      <a class="nav-link active" href="#overview" data-section="overview"><span class="nav-icon">▦</span><span>Overview</span><kbd>01</kbd></a>
+      <a class="nav-link" href="#monitoring" data-section="monitoring"><span class="nav-icon">⌁</span><span>Live monitoring</span><kbd>02</kbd></a>
+      <a class="nav-link" href="#vision" data-section="vision"><span class="nav-icon">▣</span><span>AI vision</span><kbd>03</kbd></a>
+      <a class="nav-link" href="#risk" data-section="risk"><span class="nav-icon">◈</span><span>Risk assessment</span><kbd>04</kbd></a>
+      <a class="nav-link" href="#incidents" data-section="incidents"><span class="nav-icon">☷</span><span>Incident history</span><kbd>05</kbd></a>
+      <a class="nav-link" href="#about" data-section="about"><span class="nav-icon">ⓘ</span><span>About project</span><kbd>06</kbd></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="environment-card">
+        <div class="env-title"><span class="live-dot"></span> LOCAL DEMO MODE</div>
+        <p>Interface simulation. Hardware connection is not configured.</p>
+        <div class="env-meta">BUILD 2.0 <span>·</span> OFFLINE DATA</div>
+      </div>
+      <div class="profile">
+        <div class="profile-avatar">DR</div>
+        <div class="profile-copy"><b>Dhanish R</b><small>Project presenter</small></div>
+        <span class="profile-more">···</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation" aria-expanded="false">☰</button>
+      <div class="breadcrumb"><span>LABORATORY</span><i>/</i><b id="breadcrumbTitle">OVERVIEW</b></div>
+      <div class="top-actions">
+        <div class="connection"><span class="live-dot"></span><span>SIMULATION ONLINE</span></div>
+        <span class="top-divider"></span>
+        <time id="clock">--:--:--</time>
+        <div class="top-avatar" title="Dhanish R">DR</div>
+      </div>
+    </header>
+
+    <div class="page">
+      <section class="hero" id="overview">
+        <div class="hero-copy">
+          <div class="eyebrow"><span>SAFETY OPERATIONS CENTER</span><i></i> 01 / OVERVIEW</div>
+          <h1>Laboratory<br><em>command center.</em></h1>
+          <p>Monitor environmental conditions, review AI observations and track safety events from one unified interface.</p>
+          <div class="hero-meta"><span class="meta-mark">✳</span> DESIGN THINKING PROJECT <span class="meta-sep">/</span> 2026—27</div>
+        </div>
+        <div class="hero-side">
+          <div class="hero-date" id="dateLabel">MONDAY, 20 NOVEMBER 2026</div>
+          <div class="hero-status"><span class="status-ring"><span></span></span><div><small>OVERALL SYSTEM STATUS</small><b id="heroStatus">NORMAL</b></div><span class="status-arrow">↗</span></div>
+          <div class="hero-side-foot">DEMO ENVIRONMENT <span>•</span> NO LIVE HARDWARE</div>
+        </div>
+      </section>
+
+      <div class="demo-notice" role="note">
+        <span class="notice-icon">i</span>
+        <div><b>Simulation mode is active</b><span>All readings and alerts are generated in this browser. This interface is not connected to physical sensors, cameras or actuators.</span></div>
+        <span class="notice-label">DEMO DATA</span>
+      </div>
+
+      <section class="section" id="monitoring">
+        <div class="section-heading">
+          <div><div class="section-index">02 <span>/</span> ENVIRONMENTAL TELEMETRY</div><h2>Live monitoring</h2><p>Illustrative sensor readings from the proposed ESP32-based prototype.</p></div>
+          <div class="section-tools"><span class="update-indicator"><i></i> AUTO-REFRESH · 2 SEC</span><button class="icon-button" id="refreshButton" aria-label="Refresh readings" title="Refresh readings">↻</button></div>
+        </div>
+        <div class="metrics">
+          <article class="metric">
+            <div class="metric-head"><span class="metric-symbol">℃</span><span class="metric-name">TEMPERATURE</span><span class="metric-badge normal" id="tempBadge">NORMAL</span></div>
+            <div class="metric-number" id="tempValue">27.4<span>°C</span></div>
+            <div class="metric-bottom"><span>Ambient temperature</span><span class="metric-caption" id="tempCaption">Within demo range</span></div>
+            <div class="mini-chart"><svg viewBox="0 0 260 36" preserveAspectRatio="none"><polyline id="tempSpark" points="0,25 22,21 44,24 66,16 88,20 110,13 132,18 154,11 176,16 198,8 220,14 242,7 260,10"/></svg></div>
+          </article>
+          <article class="metric">
+            <div class="metric-head"><span class="metric-symbol">◌</span><span class="metric-name">HUMIDITY</span><span class="metric-badge normal" id="humidityBadge">NORMAL</span></div>
+            <div class="metric-number" id="humidityValue">54<span>%</span></div>
+            <div class="metric-bottom"><span>Relative humidity</span><span class="metric-caption">Ambient air</span></div>
+            <div class="metric-track"><span id="humidityBar" style="width:54%"></span></div>
+          </article>
+          <article class="metric">
+            <div class="metric-head"><span class="metric-symbol">⌁</span><span class="metric-name">GAS INDICATOR</span><span class="metric-badge normal" id="gasBadge">NORMAL</span></div>
+            <div class="metric-number" id="gasValue">118<span> ppm</span></div>
+            <div class="metric-bottom"><span>Illustrative sensor output</span><span class="metric-caption">Demo value</span></div>
+            <div class="metric-track"><span id="gasBar" style="width:24%"></span></div>
+          </article>
+          <article class="metric">
+            <div class="metric-head"><span class="metric-symbol">ϟ</span><span class="metric-name">LOAD CURRENT</span><span class="metric-badge normal" id="currentBadge">NORMAL</span></div>
+            <div class="metric-number" id="currentValue">1.24<span> A</span></div>
+            <div class="metric-bottom"><span>Low-voltage prototype</span><span class="metric-caption">Demo value</span></div>
+            <div class="metric-track"><span id="currentBar" style="width:31%"></span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="surface trend-card">
+          <div class="surface-heading"><div><div class="section-index">SENSOR HISTORY</div><h3>Temperature trend</h3><p>Recent illustrative readings</p></div><span class="chart-period">LAST 24 SAMPLES <i>⌄</i></span></div>
+          <div class="chart-summary"><strong id="chartCurrent">27.4°C</strong><span>Current reading</span><span class="chart-key"><i></i> TEMPERATURE</span></div>
+          <div class="chart-container">
+            <div class="chart-axis"><span>40°</span><span>30°</span><span>20°</span><span>10°</span></div>
+            <svg class="trend-svg" viewBox="0 0 700 190" preserveAspectRatio="none" aria-label="Temperature trend chart">
+              <defs><linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202020" stop-opacity=".15"/><stop offset="1" stop-color="#202020" stop-opacity="0"/></linearGradient></defs>
+              <g class="chart-grid"><path d="M0 8H700 M0 65H700 M0 122H700 M0 179H700"/></g>
+              <path id="chartFill" d="" fill="url(#chartGradient)"></path><polyline id="chartPolyline" points="" fill="none" stroke="#171717" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline><circle id="chartDot" cx="0" cy="0" r="4.5" fill="#111" stroke="#fff" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="chart-labels"><span>−24 MIN</span><span>−18 MIN</span><span>−12 MIN</span><span>−6 MIN</span><span>NOW</span></div>
+        </article>
+
+        <article class="surface risk-card" id="risk">
+          <div class="surface-heading"><div><div class="section-index">03 / DECISION SUPPORT</div><h3>Risk assessment</h3></div><span class="tiny-symbol">◈</span></div>
+          <div class="risk-visual" id="riskVisual"><div class="risk-inner"><span id="riskIcon">✓</span><b id="riskValue">NORMAL</b><small id="riskSub">No active warning</small></div></div>
+          <p class="risk-copy" id="riskCopy">All simulated readings are within the configured demonstration ranges.</p>
+          <div class="risk-levels"><span class="selected">NORMAL</span><span>WARNING</span><span>DANGER</span><span>EMERGENCY</span></div>
+          <div class="risk-foot"><span>i</span> AI provides decision support; approved safety procedures remain essential.</div>
+        </article>
+      </section>
+
+      <section class="section" id="vision">
+        <div class="section-heading">
+          <div><div class="section-index">04 <span>/</span> COMPUTER VISION</div><h2>AI vision monitoring</h2><p>Concept interface for camera-based laboratory observation.</p></div>
+          <span class="module-chip">WEBCAM + PPE DETECTION</span>
+        </div>
+        <div class="vision-grid">
+          <article class="camera-panel">
+            <div class="camera-screen" id="cameraScreen">
+              <video id="cameraVideo" autoplay muted playsinline aria-label="Live webcam preview"></video>
+              <canvas id="aiOverlay" class="ai-overlay" aria-label="AI detection boxes"></canvas>
+              <img id="demoCameraImage" class="demo-camera-image" alt="Selected illustrative laboratory safety example" hidden>
+              <div id="demoDetectionBox" class="demo-detection-box" hidden><span id="demoDetectionLabel">ISSUE DETECTED</span></div>
+              <div class="camera-grid"></div>
+              <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+              <div class="camera-center" id="cameraPlaceholder"><div class="camera-glyph">▣</div><b id="cameraMessage">Camera is off</b><span id="cameraHelp">Allow camera access to view a live feed.</span></div>
+              <div class="camera-top"><span><i id="cameraLed"></i> CAMERA 01 / LAB FLOOR</span><span id="cameraSignal">CAMERA OFF</span></div>
+              <div class="camera-bottom"><span id="visionEngineStatus">LIVE PREVIEW · AI MODEL NOT CONNECTED</span><span id="cameraFps">— FPS</span></div>
+            </div>
+            <div class="camera-controls"><button class="button button-light" id="startCamera">Use laptop camera</button><button class="button button-light" id="stopCamera" disabled>Stop camera</button><span id="cameraStatusText">Use your Mac built-in FaceTime camera or connected USB webcam</span></div>
+            <div class="demo-inspector">
+              <div class="demo-inspector-head"><b>LIVE WEBCAM ANALYSIS</b><span>LOCAL PPE YOLO MODEL</span></div>
+              <p>Use your Mac laptop camera to detect supported everyday objects and draw live bounding boxes. This general model does not identify missing PPE, smoke, fire or spills.</p>
+              <div class="demo-inspector-buttons">
+                <button type="button" data-vision-demo="ppe">Missing goggles</button>
+                <button type="button" data-vision-demo="smoke">Possible smoke</button>
+                <button type="button" data-vision-demo="spill">Floor spill</button>
+                <button type="button" data-vision-demo="clear">Clear sample</button>
+              </div>
+              <div class="demo-alert" id="demoAlert" role="status">AI model will load when you start the camera.</div>
+            </div>
+          </article>
+          <article class="surface modules-card">
+            <div class="surface-heading"><div><div class="section-index">MODEL STATUS</div><h3>Detection modules</h3></div><span class="tiny-symbol">◎</span></div>
+            <div class="module-row"><span class="module-code">YO</span><div><b>YOLO object detection</b><small>PPE and selected object classes</small></div><span class="module-state">BROWSER MODEL</span></div>
+            <div class="module-row"><span class="module-code">PS</span><div><b>Pose estimation</b><small>Posture and movement analysis</small></div><span class="module-state">PLANNED</span></div>
+            <div class="module-row"><span class="module-code">AV</span><div><b>Visual anomaly review</b><small>Smoke / flame cues for verification</small></div><span class="module-state">PLANNED</span></div>
+            <div class="module-note">The live camera preview works independently. AI detection is still inactive until a trained model is integrated and validated.</div>
+          </article>
+        </div>
+        <div class="examples-heading">
+          <div><div class="section-index">ILLUSTRATIVE VISION EXAMPLES</div><h3>What the monitoring system is designed to flag</h3><p>Sample laboratory scenes for demonstrating possible visual alerts.</p></div>
+          <span class="module-chip">SAMPLE IMAGES · NOT LIVE AI RESULTS</span>
+        </div>
+        <div class="vision-examples vision-examples-annotated">
+          <article class="example-card"><div class="example-visual"><img src="images/ppe-compliant.jpg" alt="Laboratory worker wearing protective goggles, coat and gloves"><span class="detect-box detect-green detect-person"></span><span class="detect-label label-green">PPE OK · PERSON</span></div><div class="example-copy"><span class="example-tag example-ok">DEMO RESULT · NORMAL</span><h4>Protective equipment visible</h4><p>Lab coat, gloves and eye protection appear present in this example.</p><div class="demo-status status-ok">✓ No visual PPE issue highlighted</div></div></article>
+          <article class="example-card"><div class="example-visual"><img src="images/ppe-check.jpg" alt="Laboratory worker preparing a sample; eye protection is not visible"><span class="detect-box detect-red detect-face"></span><span class="detect-label label-red">EYE AREA · REVIEW</span><span class="missing-pointer">!</span></div><div class="example-copy"><span class="example-tag example-review">DEMO RESULT · WARNING</span><h4>Eye protection not visible</h4><p>Highlighted face area: safety goggles are not clearly visible.</p><div class="demo-status status-warning">⚠ WARNING: Check safety goggles before continuing</div></div></article>
+          <article class="example-card"><div class="example-visual"><img src="images/smoke-cue.jpg" alt="Visible smoke or vapor rising from laboratory equipment"><span class="detect-box detect-red detect-smoke"></span><span class="detect-label label-red">SMOKE-LIKE CUE</span></div><div class="example-copy"><span class="example-tag example-alert">DEMO RESULT · DANGER</span><h4>Possible smoke / vapor</h4><p>Outlined region indicates a smoke-like visual cue requiring human verification.</p><div class="demo-status status-danger">⚠ DANGER: Verify area and follow lab emergency procedure</div></div></article>
+          <article class="example-card"><div class="example-visual"><img src="images/spill-cue.jpg" alt="Liquid spill on a laboratory floor"><span class="detect-box detect-red detect-spill"></span><span class="detect-label label-red">POSSIBLE SPILL</span></div><div class="example-copy"><span class="example-tag example-alert">DEMO RESULT · WARNING</span><h4>Possible floor spill</h4><p>Outlined floor region shows a possible liquid spill hazard.</p><div class="demo-status status-warning">⚠ WARNING: Keep clear and notify laboratory staff</div></div></article>
+        </div>
+        <p class="examples-disclaimer">DEMO ONLY: The boxes and warning labels are manually placed example annotations on illustrative images. They do not represent live AI inference, do not analyse your webcam, and must not be used as real safety alerts. A validated computer-vision model and safety verification are required for live detection.</p>
+      </section>
+
+      <section class="section" id="incidents">
+        <div class="section-heading">
+          <div><div class="section-index">05 <span>/</span> EVENT MANAGEMENT</div><h2>Incident history</h2><p>Events generated during this browser session.</p></div>
+          <div class="section-tools"><button class="button button-light" id="clearEvents">Clear history</button><button class="button button-dark" id="downloadCsv">↓ Export CSV</button></div>
+        </div>
+        <article class="surface incidents">
+          <div class="incident-toolbar"><div class="filter-tabs" role="group" aria-label="Filter events"><button class="filter active" data-filter="ALL">All events <span id="allCount">0</span></button><button class="filter" data-filter="WARNING">Warning</button><button class="filter" data-filter="DANGER">Danger</button><button class="filter" data-filter="EMERGENCY">Emergency</button></div><span class="session-label">LOCAL SESSION LOG</span></div>
+          <div class="table-scroll"><table><thead><tr><th>EVENT ID</th><th>TIME</th><th>SOURCE</th><th>DESCRIPTION</th><th>LEVEL</th><th>STATUS</th></tr></thead><tbody id="eventRows"><tr><td colspan="6" class="empty-cell">No incidents recorded. The demo is monitoring simulated readings.</td></tr></tbody></table></div>
+          <div class="table-bottom"><span id="eventCount">0 events</span><span>EVENTS ARE NOT SENT TO A SERVER</span></div>
+        </article>
+      </section>
+
+      <section class="section" id="about">
+        <div class="section-heading"><div><div class="section-index">06 <span>/</span> PROJECT INFORMATION</div><h2>About AI-LABGUARD</h2><p>An integrated concept for intelligent laboratory safety monitoring.</p></div></div>
+        <div class="about-hero"><div><div class="about-label">THE PROJECT</div><h3>Detect early.<br><em>Respond responsibly.</em></h3><p>AI-LABGUARD combines environmental sensing, computer vision and risk assessment to support safer laboratory operations.</p></div><div class="about-mark">L<span>+</span></div></div>
+        <div class="about-grid">
+          <article class="surface about-card"><span class="about-number">01</span><h4>Sense</h4><p>Collect temperature, humidity, gas, smoke and electrical measurements through a sensor layer.</p></article>
+          <article class="surface about-card"><span class="about-number">02</span><h4>Observe</h4><p>Use camera-based computer vision to identify selected visual conditions and PPE compliance.</p></article>
+          <article class="surface about-card"><span class="about-number">03</span><h4>Assess</h4><p>Correlate signals, validate detections and classify risk as Normal, Warning, Danger or Emergency.</p></article>
+          <article class="surface about-card"><span class="about-number">04</span><h4>Respond</h4><p>Provide alerts and allow only predefined, verified actions through a separate safety controller.</p></article>
+        </div>
+        <div class="workflow"><div class="workflow-title">PROPOSED SYSTEM WORKFLOW</div><div class="workflow-steps"><span>DETECT</span><i>→</i><span>VERIFY</span><i>→</i><span>ASSESS</span><i>→</i><span>ALERT</span><i>→</i><span>RECORD</span></div></div>
+        <div class="project-details"><div><small>PROJECT</small><b>AI-LABGUARD</b></div><div><small>STUDENT</small><b>DHANISH R · 25BTRDC017</b></div><div><small>DEPARTMENT</small><b>DATA SCIENCE</b></div><div><small>ACADEMIC YEAR</small><b>2026—2027</b></div></div>
+        <p class="safety-disclaimer"><b>Safety note:</b> This is an academic demonstration interface, not a certified safety product. It does not replace certified alarms, laboratory procedures or trained emergency responders. Hobby sensors are not substitutes for certified gas or fire detection equipment.</p>
+      </section>
+
+      <footer class="footer"><span>AI-LABGUARD <i>·</i> DESIGN THINKING PROJECT</span><span>DHANISH R <i>·</i> 2026—2027</span><span>FRONT-END DEMONSTRATION · V2.0</span></footer>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="scenarioModal" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="scenarioTitle">
+    <button class="modal-close" id="closeModal" aria-label="Close">×</button>
+    <div class="section-index">DEMO CONTROL / SAFE SIMULATION</div>
+    <h3 id="scenarioTitle">Test a scenario</h3>
+    <p>Choose a simulated condition to demonstrate how the dashboard changes. No physical equipment will be activated.</p>
+    <div class="scenario-options">
+      <button class="scenario-option" data-scenario="normal"><span class="scenario-icon">✓</span><span><b>Normal conditions</b><small>Restore baseline readings</small></span><span class="scenario-arrow">↗</span></button>
+      <button class="scenario-option" data-scenario="warning"><span class="scenario-icon">!</span><span><b>Warning condition</b><small>Elevated gas indicator</small></span><span class="scenario-arrow">↗</span></button>
+      <button class="scenario-option" data-scenario="danger"><span class="scenario-icon">⚠</span><span><b>Danger condition</b><small>High temperature and gas indicator</small></span><span class="scenario-arrow">↗</span></button>
+      <button class="scenario-option" data-scenario="emergency"><span class="scenario-icon">×</span><span><b>Emergency scenario</b><small>Multiple abnormal demo readings</small></span><span class="scenario-arrow">↗</span></button>
+    </div>
+    <div class="modal-note">Simulation only · No real sensor, relay, fan, alarm or actuator is controlled.</div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

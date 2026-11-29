@@ -1,0 +1,281 @@
+const $=id=>document.getElementById(id);
+const data={temp:27.4,humidity:54,gas:118,current:1.24};
+const baseline={temp:27.4,humidity:54,gas:118,current:1.24};
+const historyTemps=Array.from({length:24},(_,i)=>26.1+Math.sin(i*.58)*.65+i*.035);
+let events=[],activeFilter='ALL',timer=null;
+let objectModel=null, detectionLoop=null, lastDetectionAt=0;
+const thresholds={tempWarning:33,tempDanger:38,gasWarning:220,gasDanger:300,currentWarning:2.8,currentDanger:3.5};
+function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2500)}
+function setValue(id,value,unit){$(id).innerHTML=`${value}<span>${unit}</span>`}
+function badge(id,level){const el=$(id);el.textContent=level.toUpperCase();el.className=`metric-badge ${level}`}
+function classify(value,warn,danger){return value>=danger?'danger':value>=warn?'warning':'normal'}
+function setRisk(level,copy){
+  $('riskVisual').className=`risk-visual ${level.toLowerCase()}`;
+  $('riskValue').textContent=level;$('heroStatus').textContent=level;
+  $('riskIcon').textContent=level==='NORMAL'?'✓':level==='WARNING'?'!':'×';
+  $('riskSub').textContent=level==='NORMAL'?'No active warning':level==='WARNING'?'Review conditions':level==='DANGER'?'Action required':'Simulated event';
+  $('riskCopy').textContent=copy;
+  const order=['NORMAL','WARNING','DANGER','EMERGENCY'];
+  document.querySelectorAll('.risk-levels span').forEach((el,i)=>el.classList.toggle('selected',order[i]===level));
+  const ring=$('.status-ring');ring.style.borderColor=level==='NORMAL'?'#cfdacf':'#e3c5c1';
+  ring.querySelector('span').style.background=level==='NORMAL'?'#4d835d':'#a34b42';
+}
+function drawChart(){
+  const min=10,max=40,h=179,w=700;
+  const pts=historyTemps.map((v,i)=>[i/(historyTemps.length-1)*w,h-(v-min)/(max-min)*h]);
+  $('chartPolyline').setAttribute('points',pts.map(p=>p.join(',')).join(' '));
+  $('chartFill').setAttribute('d',`M0 ${h} L${pts.map(p=>p.join(' ')).join(' L')} L${w} ${h} Z`);
+  $('chartDot').setAttribute('cx',pts.at(-1)[0]);$('chartDot').setAttribute('cy',pts.at(-1)[1]);
+  const spark=historyTemps.slice(-12).map((v,i)=>`${i*260/11},${33-(v-min)/(max-min)*27}`).join(' ');
+  $('tempSpark').setAttribute('points',spark);
+}
+function render(){
+  setValue('tempValue',data.temp.toFixed(1),'°C');setValue('humidityValue',Math.round(data.humidity),'%');
+  setValue('gasValue',Math.round(data.gas),' ppm');setValue('currentValue',data.current.toFixed(2),' A');
+  $('chartCurrent').textContent=data.temp.toFixed(1)+'°C';
+  $('humidityBar').style.width=Math.min(100,data.humidity)+'%';
+  $('gasBar').style.width=Math.min(100,data.gas/4)+'%';
+  $('currentBar').style.width=Math.min(100,data.current/4*100)+'%';
+  const t=classify(data.temp,thresholds.tempWarning,thresholds.tempDanger);
+  const g=classify(data.gas,thresholds.gasWarning,thresholds.gasDanger);
+  const c=classify(data.current,thresholds.currentWarning,thresholds.currentDanger);
+  badge('tempBadge',t);badge('humidityBadge','normal');badge('gasBadge',g);badge('currentBadge',c);
+  let level='NORMAL',copy='All simulated readings are within the configured demonstration ranges.';
+  if([t,g,c].includes('danger')){level='DANGER';copy='One or more simulated readings crossed a demonstration danger threshold. Verify conditions and follow approved procedures.'}
+  else if([t,g,c].includes('warning')){level='WARNING';copy='A simulated reading is approaching its demonstration limit. Review the condition and confirm sensor validity.'}
+  setRisk(level,copy);drawChart();
+}
+function renderEvents(){
+  const visible=events.filter(e=>activeFilter==='ALL'||e.level===activeFilter);
+  $('allCount').textContent=events.length;
+  $('eventCount').textContent=`${visible.length} of ${events.length} event${events.length===1?'':'s'}`;
+  $('eventRows').innerHTML=visible.length?visible.map(e=>`<tr><td><strong>${e.id}</strong></td><td>${e.time}</td><td>${e.source}</td><td>${e.description}</td><td><span class="level-pill ${e.level.toLowerCase()}">${e.level}</span></td><td>${e.status}</td></tr>`).join(''):'<tr><td colspan="6" class="empty-cell">No events match this filter.</td></tr>';
+}
+function logEvent(level,description){
+  events.unshift({id:'ALG-'+String(Date.now()).slice(-6),time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),source:'SCENARIO SIMULATOR',description,level,status:'DEMO · REVIEW'});
+  renderEvents();
+}
+function tick(){
+  data.temp=Math.max(25,Math.min(39,data.temp+(Math.random()-.49)*.45));
+  data.humidity=Math.max(43,Math.min(66,data.humidity+(Math.random()-.5)*1.2));
+  data.gas=Math.max(85,Math.min(335,data.gas+(Math.random()-.49)*8));
+  data.current=Math.max(.75,Math.min(3.8,data.current+(Math.random()-.5)*.06));
+  historyTemps.push(data.temp);if(historyTemps.length>24)historyTemps.shift();render();
+}
+function applyScenario(name){
+  clearInterval(timer);
+  if(name==='normal'){Object.assign(data,baseline);toast('Baseline readings restored.')}
+  if(name==='warning'){Object.assign(data,{temp:30.2,humidity:56,gas:245,current:1.3});logEvent('WARNING','Gas indicator above demonstration warning threshold');toast('Warning scenario activated.')}
+  if(name==='danger'){Object.assign(data,{temp:38.4,humidity:59,gas:315,current:1.7});logEvent('DANGER','High temperature and gas indicator in simulated environment');toast('Danger scenario activated.')}
+  if(name==='emergency'){Object.assign(data,{temp:39,humidity:62,gas:330,current:3.7});logEvent('EMERGENCY','Multiple abnormal simulated readings detected');toast('Emergency scenario activated — simulation only.')}
+  historyTemps.splice(0,historyTemps.length,...Array.from({length:24},(_,i)=>data.temp-1+Math.sin(i*.58)*.45));
+  render();timer=setInterval(tick,2500);closeModal();
+}
+function openModal(){$('scenarioModal').classList.add('open');$('scenarioModal').setAttribute('aria-hidden','false');$('closeModal').focus()}
+function closeModal(){$('scenarioModal').classList.remove('open');$('scenarioModal').setAttribute('aria-hidden','true')}
+function exportCsv(){
+  const header=['Event ID','Time','Source','Description','Level','Status'];
+  const lines=[header,...events.map(e=>[e.id,e.time,e.source,e.description,e.level,e.status])];
+  const csv=lines.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+  const a=document.createElement('a');a.href=url;a.download='AI-LABGUARD-incident-history.csv';a.click();URL.revokeObjectURL(url);toast('CSV incident report downloaded.');
+}
+function reset(){
+  Object.assign(data,baseline);events=[];activeFilter='ALL';
+  document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b.dataset.filter==='ALL'));
+  historyTemps.splice(0,historyTemps.length,...Array.from({length:24},(_,i)=>26.1+Math.sin(i*.58)*.65+i*.035));
+  render();renderEvents();toast('Demo reset to normal baseline.');
+}
+function updateClock(){
+  const now=new Date();$('clock').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  $('dateLabel').textContent=now.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
+}
+
+// Browser webcam preview. This displays live video only; it does not perform AI inference.
+let activeCameraStream=null;
+async function loadObjectModel(){
+  // PPE-specific YOLO model runs locally through the Python service.
+  const response = await fetch('/api/load', {method:'POST'});
+  if (!response.ok) throw new Error('Local PPE detection service is not responding.');
+  $('demoAlert').textContent='PPE model is loading on this Mac…';
+  return true;
+}
+function drawObjectPredictions(detections){
+  const video=$('cameraVideo'),canvas=$('aiOverlay'),ctx=canvas.getContext('2d');
+  const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  ctx.clearRect(0,0,w,h);
+  const alerts=[];
+  detections.forEach(d=>{
+    const x=d.x*w,y=d.y*h,bw=d.width*w,bh=d.height*h;
+    const label=d.label, low=label.toLowerCase();
+    const violation=/no[-_ ]?(goggle|goggles|glove|gloves|hardhat|helmet|mask)|no[-_ ]?safety[-_ ]?vest/.test(low);
+    const color=violation?'#ff5b55':'#53e08b';
+    ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.strokeRect(x,y,bw,bh);
+    const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
+    ctx.font=`${Math.max(14,w/55)}px Arial`;
+    const tw=ctx.measureText(text).width+14, ty=Math.max(0,y-27);
+    ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
+    if(violation) alerts.push(label.replaceAll('_',' ').toUpperCase());
+  });
+  $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
+  $('demoAlert').textContent=alerts.length
+    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} detected. Please verify the highlighted person and required protective equipment.`
+    :detections.length
+      ?`PPE model detections: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}`
+      :'No PPE objects confidently detected in this frame. Keep the person fully visible and well lit.';
+  $('visionEngineStatus').textContent='LIVE PPE YOLO · LOCAL INFERENCE';
+  $('cameraFps').textContent=`${detections.length} DETECTIONS`;
+}
+async function runDetection(){
+  if(!activeCameraStream)return;
+  const video=$('cameraVideo');
+  if(video.readyState<2){detectionLoop=requestAnimationFrame(runDetection);return;}
+  const canvas=document.createElement('canvas');
+  canvas.width=640;canvas.height=Math.round(640*video.videoHeight/video.videoWidth);
+  const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  try{
+    const response=await fetch('/api/detect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:canvas.toDataURL('image/jpeg',0.72)})});
+    const result=await response.json();
+    if(!response.ok) throw new Error(result.error||'PPE model request failed');
+    drawObjectPredictions(result.detections||[]);
+  }catch(err){
+    $('demoAlert').className='demo-alert warning';
+    $('demoAlert').textContent='PPE detection service error: '+err.message;
+    $('visionEngineStatus').textContent='PPE SERVICE ERROR';
+  }
+  if(activeCameraStream) setTimeout(()=>{detectionLoop=requestAnimationFrame(runDetection)},500);
+}
+async function startCamera(){
+  const status=$('cameraStatusText');
+  const video=$('cameraVideo');
+  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $('cameraMessage').textContent='Secure camera access required';
+    $('cameraHelp').textContent='Run through VS Code Live Server at http://localhost, not by opening the HTML file directly.';
+    status.textContent='Open with Live Server (localhost)';
+    toast('Camera access requires localhost or HTTPS.');
+    return;
+  }
+  try{
+    status.textContent='Requesting Mac webcam permission…';
+    $('cameraMessage').textContent='Waiting for camera permission…';
+    // Ask the browser for its default Mac webcam directly. Do not enumerate devices first:
+    // macOS/Chrome can return an empty device list until permission has been granted.
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        audio: false
+      });
+    } catch (firstError) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    activeCameraStream = stream;
+    video.pause();
+    video.srcObject = stream;
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    $('cameraScreen').classList.add('camera-active');
+    $('cameraPlaceholder').hidden = true;
+    $('demoCameraImage').hidden = true;
+    $('demoDetectionBox').hidden = true;
+    $('cameraSignal').textContent='LIVE';
+    $('cameraLed').classList.add('camera-led-live');
+    $('cameraFps').textContent='STARTING…';
+    $('startCamera').disabled=true;
+    $('stopCamera').disabled=false;
+    $('visionEngineStatus').textContent='LIVE MAC WEBCAM · LOADING AI';
+    status.textContent='Mac webcam connected · starting video…';
+    // Wait for the actual video frame dimensions before starting inference.
+    await new Promise((resolve, reject) => {
+      if (video.readyState >= 2 && video.videoWidth) return resolve();
+      const timeout = setTimeout(() => reject(new Error('Camera connected but no video frames arrived. Check macOS camera permission and close other camera apps.')), 10000);
+      video.onloadedmetadata = () => { video.play().then(() => { clearTimeout(timeout); resolve(); }).catch(err => { clearTimeout(timeout); reject(err); }); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error('The browser could not read the webcam stream.')); };
+    });
+    await video.play();
+    $('cameraFps').textContent='LIVE';
+    $('demoAlert').className='demo-alert';
+    $('demoAlert').textContent='Camera is live. Loading the object-detection model…';
+    status.textContent='Mac webcam live · loading AI model…';
+    toast('Mac laptop camera connected.');
+    try {
+      await loadObjectModel();
+      status.textContent='Mac webcam + object detection active';
+      $('demoAlert').textContent='Live object detection is active. Green boxes mark objects recognised by the general model, not lab-safety violations.';
+      runDetection();
+    } catch(modelErr) {
+      status.textContent='Camera live · AI model unavailable';
+      $('demoAlert').textContent='Camera is working, but the AI model could not load. Check internet access and refresh.';
+      $('visionEngineStatus').textContent='LIVE CAMERA · AI MODEL UNAVAILABLE';
+    }
+  } catch(err) {
+    if(activeCameraStream){activeCameraStream.getTracks().forEach(t=>t.stop());activeCameraStream=null;}
+    $('cameraScreen').classList.remove('camera-active');
+    $('cameraPlaceholder').hidden=false;
+    $('startCamera').disabled=false;
+    $('stopCamera').disabled=true;
+    let message='Camera could not start: '+(err.message||err.name||'unknown error');
+    if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError') {
+      message='Camera permission denied. On Mac: System Settings → Privacy & Security → Camera → enable Google Chrome. Also allow Camera for localhost in Chrome site settings.';
+    } else if(err.name==='NotFoundError'||err.name==='DevicesNotFoundError') {
+      message='No camera found. Check the Mac camera or connect a USB webcam.';
+    } else if(err.name==='NotReadableError'||err.name==='TrackStartError') {
+      message='Camera is busy. Quit FaceTime, Photo Booth, Zoom, Teams and other apps using the camera, then retry.';
+    }
+    $('cameraMessage').textContent='Camera unavailable';
+    $('cameraHelp').textContent=message;
+    status.textContent=message;
+    toast('Unable to open Mac webcam.');
+  }
+}
+function stopCamera(){
+  if(detectionLoop)cancelAnimationFrame(detectionLoop);detectionLoop=null;const overlay=$('aiOverlay');if(overlay){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);}
+  if(activeCameraStream){activeCameraStream.getTracks().forEach(track=>track.stop());activeCameraStream=null;}
+  $('cameraVideo').srcObject=null;$('cameraScreen').classList.remove('camera-active');$('cameraPlaceholder').hidden=false;
+  $('cameraMessage').textContent='Camera is off';$('cameraHelp').textContent='Allow camera access to view a live feed.';
+  $('cameraSignal').textContent='CAMERA OFF';$('visionEngineStatus').textContent='AI MODEL IDLE';
+  $('cameraLed').classList.remove('camera-led-live');$('cameraFps').textContent='— FPS';
+  $('startCamera').disabled=false;$('stopCamera').disabled=true;$('cameraStatusText').textContent='Camera stopped';
+}
+$('startCamera').addEventListener('click',startCamera);
+$('stopCamera').addEventListener('click',stopCamera);
+window.addEventListener('pagehide',stopCamera);
+
+
+// Sample-image inspection: deliberately separate from real webcam inference.
+const visionDemoCases={
+  ppe:{src:'images/ppe-check.jpg',label:'EYE PROTECTION NOT VISIBLE',box:'',level:'warning',message:'WARNING · Safety goggles are not clearly visible. Ask the lab user to verify PPE before continuing.'},
+  smoke:{src:'images/smoke-cue.jpg',label:'POSSIBLE SMOKE / VAPOR',box:'smoke-box',level:'danger',message:'DANGER · Smoke-like visual cue in this sample. Verify the area and follow laboratory emergency procedures.'},
+  spill:{src:'images/spill-cue.jpg',label:'POSSIBLE FLOOR SPILL',box:'spill-box',level:'warning',message:'WARNING · Possible liquid spill on the floor. Keep clear and notify laboratory staff.'}
+};
+function showVisionDemo(key){
+  const image=$('demoCameraImage'),box=$('demoDetectionBox'),alert=$('demoAlert'),video=$('cameraVideo');
+  if(key==='clear'){
+    image.hidden=true;box.hidden=true;alert.className='demo-alert';alert.textContent='Sample cleared. Start the webcam for a live video preview.';
+    video.style.visibility='visible';$('visionEngineStatus').textContent='LIVE PREVIEW · AI MODEL NOT CONNECTED';
+    return;
+  }
+  const item=visionDemoCases[key];if(!item)return;
+  image.src=item.src;image.hidden=false;box.hidden=false;box.className='demo-detection-box '+item.box;
+  $('demoDetectionLabel').textContent=item.label;alert.className='demo-alert '+item.level;alert.textContent=item.message;
+  video.style.visibility='hidden';$('visionEngineStatus').textContent='SAMPLE ANALYSIS · SIMULATED';
+  $('cameraSignal').textContent='DEMO SAMPLE';$('cameraStatusText').textContent='Showing annotated sample image';
+}
+document.querySelectorAll('[data-vision-demo]').forEach(button=>button.addEventListener('click',()=>showVisionDemo(button.dataset.visionDemo)));
+
+$('refreshButton').addEventListener('click',()=>{tick();toast('Demo readings refreshed.')});
+$('clearEvents').addEventListener('click',()=>{events=[];renderEvents();toast('Incident history cleared for this session.')});
+$('downloadCsv').addEventListener('click',exportCsv);
+$('closeModal').addEventListener('click',closeModal);
+$('scenarioModal').addEventListener('click',e=>{if(e.target===$('scenarioModal'))closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+document.querySelectorAll('[data-scenario]').forEach(b=>b.addEventListener('click',()=>applyScenario(b.dataset.scenario)));
+document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{activeFilter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));renderEvents()}));
+$('mobileMenu').addEventListener('click',()=>{const open=$('sidebar').classList.toggle('open');$('mobileMenu').setAttribute('aria-expanded',String(open))});
+document.querySelectorAll('.nav-link').forEach(link=>link.addEventListener('click',()=>{$('sidebar').classList.remove('open');$('mobileMenu').setAttribute('aria-expanded','false');document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x===link));$('breadcrumbTitle').textContent=link.dataset.section.toUpperCase()}));
+const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){const id=entry.target.id;document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a.dataset.section===id));$('breadcrumbTitle').textContent=id.toUpperCase()}})},{rootMargin:'-25% 0px -65% 0px'});
+document.querySelectorAll('section[id]').forEach(s=>observer.observe(s));
+$('dateLabel').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
+updateClock();setInterval(updateClock,1000);render();renderEvents();timer=setInterval(tick,2500);
