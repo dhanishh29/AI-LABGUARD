@@ -188,6 +188,8 @@ async function readCachedPPEModel(){
   });
 }
 async function writeCachedPPEModel(modelBytes){
+  // Ask the browser to retain this site's model cache when its storage policy allows it.
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(storageError){console.warn('Persistent storage request was not granted:',storageError)}
   const db=await openPPEModelCache();
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(PPE_MODEL_CACHE_STORE,'readwrite');
