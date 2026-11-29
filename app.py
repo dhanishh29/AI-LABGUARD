@@ -58,10 +58,20 @@ def detect():
         output = []
         names = detector.names
         h, w = frame.shape[:2]
+        # This deployment intentionally monitors only three PPE items:
+        # safety goggles, gloves and face masks, including their NO- violation classes.
+        supported_labels = {
+            "goggles", "no-goggles",
+            "gloves", "no-gloves",
+            "mask", "no-mask",
+        }
         for result in results:
             for box in result.boxes:
                 cls_id = int(box.cls[0])
                 name = names[cls_id] if isinstance(names, dict) else names[cls_id]
+                normalized_name = str(name).strip().lower().replace("_", "-").replace(" ", "-")
+                if normalized_name not in supported_labels:
+                    continue
                 x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
                 output.append({
                     "label": str(name),
