@@ -147,27 +147,27 @@
               <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
               <div class="camera-center" id="cameraPlaceholder"><div class="camera-glyph">▣</div><b id="cameraMessage">Camera is off</b><span id="cameraHelp">Allow camera access to view a live feed.</span></div>
               <div class="camera-top"><span><i id="cameraLed"></i> CAMERA 01 / LAB FLOOR</span><span id="cameraSignal">CAMERA OFF</span></div>
-              <div class="camera-bottom"><span id="visionEngineStatus">LIVE PREVIEW · AI MODEL NOT CONNECTED</span><span id="cameraFps">— FPS</span></div>
+              <div class="camera-bottom"><span id="visionEngineStatus">ON-DEVICE PPE MODEL · NOT LOADED</span><span id="cameraFps">— FPS</span></div>
             </div>
             <div class="camera-controls"><button class="button button-light" id="startCamera">Use laptop camera</button><button class="button button-light" id="stopCamera" disabled>Stop camera</button><span id="cameraStatusText">Use your Mac built-in FaceTime camera or connected USB webcam</span></div>
             <div class="demo-inspector">
-              <div class="demo-inspector-head"><b>LIVE WEBCAM ANALYSIS</b><span>LOCAL PPE YOLO MODEL</span></div>
-              <p>Live server-side YOLO analysis is limited to three PPE categories: safety goggles, gloves and face masks. Red boxes flag the model's corresponding NO- classes; verify every result visually.</p>
+              <div class="demo-inspector-head"><b>LIVE WEBCAM ANALYSIS</b><span>ON-DEVICE ONNX MODEL</span></div>
+              <p>Live webcam analysis runs in this browser with ONNX Runtime Web. It checks safety goggles, gloves and face masks only; camera frames stay on this device. Red boxes flag predicted missing-PPE classes. Verify every result visually.</p>
               <div class="demo-inspector-buttons">
                 <button type="button" data-vision-demo="ppe">Missing goggles</button>
                 <button type="button" data-vision-demo="smoke">Possible smoke</button>
                 <button type="button" data-vision-demo="spill">Floor spill</button>
                 <button type="button" data-vision-demo="clear">Clear sample</button>
               </div>
-              <div class="demo-alert" id="demoAlert" role="status">AI model will load when you start the camera.</div>
+              <div class="demo-alert" id="demoAlert" role="status">ONNX PPE model (~43 MB) will download into this browser when you start the camera.</div>
             </div>
           </article>
           <article class="surface modules-card">
             <div class="surface-heading"><div><div class="section-index">MODEL STATUS</div><h3>Detection modules</h3></div><span class="tiny-symbol">◎</span></div>
-            <div class="module-row"><span class="module-code">YO</span><div><b>YOLO object detection</b><small>Goggles, gloves, masks and missing-PPE classes</small></div><span class="module-state">SERVER MODEL</span></div>
+            <div class="module-row"><span class="module-code">ON</span><div><b>ONNX PPE detection</b><small>Goggles, gloves, masks and missing-PPE classes</small></div><span class="module-state">BROWSER MODEL</span></div>
             <div class="module-row"><span class="module-code">PS</span><div><b>Pose estimation</b><small>Posture and movement analysis</small></div><span class="module-state">PLANNED</span></div>
             <div class="module-row"><span class="module-code">AV</span><div><b>Visual anomaly review</b><small>Smoke / flame cues for verification</small></div><span class="module-state">PLANNED</span></div>
-            <div class="module-note">Live YOLO inference checks goggles, gloves and face masks only. The model can make mistakes; this academic demo requires human verification and is not a certified safety system.</div>
+            <div class="module-note">ONNX Runtime Web loads the PPE model into the visitor's browser. Webcam frames are processed on-device and are not sent to Render. Model predictions can be wrong; this academic demo is not a certified safety system.</div>
           </article>
         </div>
         <div class="examples-heading">
@@ -230,8 +230,7 @@
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
