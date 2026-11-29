@@ -6,8 +6,7 @@ WHAT THE LIVE WEBCAM CHECKS
 - Gloves / NO-Gloves
 - Hardhat / NO-Hardhat
 - Safety vest / NO-Safety Vest
-- Person detection
-- Fall-Detected and No_Harness model cues
+- The live webcam filters to the 10 PPE-worn / missing-PPE classes above. Person, fall and harness classes are excluded from PPE class selection.
 
 HOW THE LIVE WEBCAM WORKS
 - The website is served by the lightweight Flask app.
