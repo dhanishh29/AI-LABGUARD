@@ -39,3 +39,20 @@
 .camera-screen.camera-active video{display:block!important;visibility:visible!important;opacity:1!important;z-index:0}
 .camera-screen.camera-active .ai-overlay{display:block!important;z-index:2}
 .camera-screen.camera-active .camera-grid{z-index:1;pointer-events:none}
+
+/* AI-LABGUARD brand identity and developer credit */
+.brand-logo{width:40px;height:40px;flex:0 0 40px;object-fit:cover;border-radius:10px;box-shadow:0 0 18px #19d9c533}
+.about-mark{width:112px;height:112px;flex:0 0 112px;line-height:0}
+.about-mark img{width:100%;height:100%;display:block;object-fit:cover;border-radius:24px;box-shadow:0 0 28px #12cdbb22}
+.developer-card{display:grid;grid-template-columns:minmax(250px,.9fr) minmax(0,1.5fr);align-items:center;gap:24px;margin-top:12px;padding:22px 24px;background:linear-gradient(118deg,#111b1e,#1c292b);border:1px solid #293b3d;border-radius:4px;color:#f7fbfa}
+.developer-identity{display:flex;align-items:center;gap:16px;min-width:0}
+.developer-identity img{width:76px;height:76px;flex:0 0 76px;object-fit:cover;border-radius:17px;box-shadow:0 0 22px #16d5c333}
+.developer-kicker{font:8px "DM Mono";letter-spacing:.16em;color:#45d9c9}
+.developer-identity h4{font:800 22px Manrope;letter-spacing:-.04em;margin:6px 0 4px;color:#fff}
+.developer-identity p{font-size:9px;line-height:1.5;color:#a7b7b7;margin:0}
+.developer-meta{display:grid;grid-template-columns:.8fr 1.25fr 1.3fr;gap:8px}
+.developer-meta>div{min-width:0;padding:13px 12px;background:#ffffff08;border:1px solid #ffffff16;border-radius:3px}
+.developer-meta small{display:block;margin-bottom:7px;font:8px "DM Mono";letter-spacing:.13em;color:#8fa6a5}
+.developer-meta b{display:block;font:600 10px Manrope;line-height:1.5;color:#f3f7f6;overflow-wrap:anywhere}
+@media(max-width:900px){.developer-card{grid-template-columns:1fr}.developer-meta{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.brand-logo{width:38px;height:38px;flex-basis:38px}.about-mark{width:78px;height:78px;flex-basis:78px}.about-mark img{border-radius:17px}.developer-card{padding:17px;gap:17px}.developer-meta{grid-template-columns:1fr}.developer-meta>div{padding:11px 12px}}
