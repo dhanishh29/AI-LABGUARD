@@ -17,18 +17,16 @@ if [ ! -d ".venv" ]; then
   python3 -m venv .venv
 fi
 source .venv/bin/activate
-echo "[2/4] Installing/checking required packages (first run can take a few minutes)..."
+echo "[2/4] Installing the lightweight website dependencies..."
 python -m pip install --quiet --upgrade pip
 python -m pip install --quiet -r requirements.txt
-echo "[3/4] Loading the PPE detection model..."
-echo "The first run downloads model weights. Keep internet connected."
-# Start the local web server
+echo "[3/4] Starting the website (AI inference runs in your browser)..."
 python app.py &
 SERVER_PID=$!
 cleanup(){ kill "$SERVER_PID" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 echo "[4/4] Waiting for AI-LABGUARD to start..."
-for i in {1..90}; do
+for i in {1..30}; do
   if curl -fsS http://127.0.0.1:5000/api/status >/dev/null 2>&1; then
     break
   fi
@@ -37,6 +35,7 @@ done
 open -a "Google Chrome" http://127.0.0.1:5000 2>/dev/null || open http://127.0.0.1:5000
 echo ""
 echo "AI-LABGUARD is running at http://127.0.0.1:5000"
+echo "The first browser model load downloads about 43 MB. Keep internet connected."
 echo "Keep this Terminal window open while using the website."
-echo "Close this window to stop the local server."
+echo "Close this window to stop the local website."
 wait "$SERVER_PID"
