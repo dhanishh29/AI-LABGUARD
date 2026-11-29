@@ -7,8 +7,7 @@ Model
 - Model file used: v2/best_896.onnx (~42.8 MB)
 - Licence stated by upstream model card: GNU Affero General Public License v3.0 (AGPL-3.0)
 
-Selected classes used by AI-LABGUARD (all 13 model outputs)
-- Fall-Detected
+Selected PPE classes used by AI-LABGUARD (10 of the model's 13 classes)
 - Gloves
 - Goggles
 - Hardhat
@@ -18,11 +17,9 @@ Selected classes used by AI-LABGUARD (all 13 model outputs)
 - NO-Hardhat
 - NO-Mask
 - NO-Safety Vest
-- No_Harness
-- Person
 - Safety Vest
 
-The website filters out all other model classes. The model itself contains additional classes.
+The live detector excludes Person, Fall-Detected and No_Harness from PPE class selection so those non-PPE classes cannot suppress PPE predictions.
 
 Evaluation and limitations
 The upstream model card reports class-level test metrics for PPE classes on its own held-out construction/industrial dataset. These figures are not a measurement of AI-LABGUARD performance in a laboratory. The training/evaluation domain differs from this project's target environment; lighting, camera angle, distance, occlusion and local PPE designs can affect results. A predicted NO-class is an alert for human review, not a definitive compliance finding. No detection is not proof of compliance.
