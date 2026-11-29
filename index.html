@@ -189,6 +189,16 @@
           <div><div class="section-index">05 <span>/</span> EVENT MANAGEMENT</div><h2>Incident history</h2><p>Events generated during this browser session.</p></div>
           <div class="section-tools"><button class="button button-light" id="clearEvents">Clear history</button><button class="button button-dark" id="downloadCsv">↓ Export CSV</button></div>
         </div>
+        <div class="ppe-record-strip" aria-label="PPE violation categories tracked by AI-LABGUARD">
+          <div class="ppe-record-intro"><b>PPE VIOLATION TYPES</b><span>Live AI predictions appear as records below. Every alert needs human verification.</span></div>
+          <div class="ppe-record-tags">
+            <span class="ppe-record-tag">NO MASK</span>
+            <span class="ppe-record-tag">NO SAFETY VEST</span>
+            <span class="ppe-record-tag">NO HARDHAT</span>
+            <span class="ppe-record-tag">NO GOGGLES</span>
+            <span class="ppe-record-tag">NO GLOVES</span>
+          </div>
+        </div>
         <article class="surface incidents">
           <div class="incident-toolbar"><div class="filter-tabs" role="group" aria-label="Filter events"><button class="filter active" data-filter="ALL">All events <span id="allCount">0</span></button><button class="filter" data-filter="WARNING">Warning</button><button class="filter" data-filter="DANGER">Danger</button><button class="filter" data-filter="EMERGENCY">Emergency</button></div><span class="session-label">LOCAL SESSION LOG</span></div>
           <div class="table-scroll"><table><thead><tr><th>EVENT ID</th><th>TIME</th><th>SOURCE</th><th>DESCRIPTION</th><th>LEVEL</th><th>STATUS</th></tr></thead><tbody id="eventRows"><tr><td colspan="6" class="empty-cell">No incidents recorded. The demo is monitoring simulated readings.</td></tr></tbody></table></div>
@@ -242,6 +252,6 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
-<script src="script.js?v=78185346"></script>
+<script src="script.js?v=ppe-records-1"></script>
 </body>
 </html>
