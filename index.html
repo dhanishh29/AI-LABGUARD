@@ -152,7 +152,7 @@
             <div class="camera-controls"><button class="button button-light" id="startCamera">Use laptop camera</button><button class="button button-light" id="stopCamera" disabled>Stop camera</button><span id="cameraStatusText">Use your Mac built-in FaceTime camera or connected USB webcam</span></div>
             <div class="demo-inspector">
               <div class="demo-inspector-head"><b>LIVE WEBCAM ANALYSIS</b><span>ON-DEVICE ONNX MODEL</span></div>
-              <p>Live webcam analysis runs in this browser with ONNX Runtime Web. The 13-class model checks goggles, masks, gloves, hardhats, safety vests, missing-PPE labels, person, fall and harness-related cues. Camera frames stay on this device. Model predictions require visual verification.</p>
+              <p>Live webcam analysis runs in this browser with ONNX Runtime Web. The PPE detector checks goggles, masks, gloves, hardhats and safety vests, including their modelled missing-PPE labels. Camera frames stay on this device. Model predictions require visual verification.</p>
               <div class="demo-inspector-buttons">
                 <button type="button" data-vision-demo="ppe">Missing goggles</button>
                 <button type="button" data-vision-demo="smoke">Possible smoke</button>
@@ -164,7 +164,7 @@
           </article>
           <article class="surface modules-card">
             <div class="surface-heading"><div><div class="section-index">MODEL STATUS</div><h3>Detection modules</h3></div><span class="tiny-symbol">◎</span></div>
-            <div class="module-row"><span class="module-code">ON</span><div><b>ONNX PPE detection</b><small>Goggles, masks, gloves, hardhats, safety vests and 8 additional model classes</small></div><span class="module-state">BROWSER MODEL</span></div>
+            <div class="module-row"><span class="module-code">ON</span><div><b>ONNX PPE detection</b><small>Goggles, masks, gloves, hardhats, safety vests and missing-PPE classes</small></div><span class="module-state">BROWSER MODEL</span></div>
             <div class="module-row"><span class="module-code">PS</span><div><b>Pose estimation</b><small>Posture and movement analysis</small></div><span class="module-state">PLANNED</span></div>
             <div class="module-row"><span class="module-code">AV</span><div><b>Visual anomaly review</b><small>Smoke / flame cues for verification</small></div><span class="module-state">PLANNED</span></div>
             <div class="module-note">ONNX Runtime Web loads the PPE model into the visitor's browser. Webcam frames are processed on-device and are not sent to Render. Model predictions can be wrong; this academic demo is not a certified safety system.</div>
@@ -231,6 +231,6 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
-<script src="script.js?v=2d9cba64"></script>
+<script src="script.js?v=78185346"></script>
 </body>
 </html>
