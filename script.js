@@ -98,8 +98,19 @@ let inferenceCanvas=null;
 const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_896.onnx?download=true';
 const PPE_MODEL_SIZE=896;
 const PPE_CLASS_THRESHOLDS={
-  'Gloves':0.16,'Goggles':0.20,'Mask':0.12,
-  'NO-Gloves':0.16,'NO-Goggles':0.18,'NO-Mask':0.12
+  'Fall-Detected':0.28,
+  'Gloves':0.16,
+  'Goggles':0.16,
+  'Hardhat':0.18,
+  'Mask':0.14,
+  'NO-Gloves':0.16,
+  'NO-Goggles':0.16,
+  'NO-Hardhat':0.16,
+  'NO-Mask':0.14,
+  'NO-Safety Vest':0.12,
+  'No_Harness':0.16,
+  'Person':0.25,
+  'Safety Vest':0.17
 };
 const PPE_IOU=0.45;
 const PPE_CLASSES=[
@@ -107,7 +118,7 @@ const PPE_CLASSES=[
   'NO-Goggles','NO-Hardhat','NO-Mask','NO-Safety Vest','No_Harness',
   'Person','Safety Vest'
 ];
-const PPE_CLASS_IDS=new Set([1,2,4,5,6,8]);
+const PPE_CLASS_IDS=new Set(PPE_CLASSES.map((_,classId)=>classId));
 
 async function loadObjectModel(){
   if(objectModel)return true;
@@ -190,8 +201,8 @@ function decodePPEOutput(outputTensor,transform){
   for(const classId of PPE_CLASS_IDS)bestScores[PPE_CLASSES[classId]]=0;
   const candidates=[];
   for(let a=0;a<anchors;a++){
-    // Score only the six PPE classes used by this project. The model also
-    // predicts people, hardhats and vests, which are intentionally out of scope.
+    // Score every class exported by this model: PPE worn, missing-PPE
+    // labels, person, fall detection and harness-related detection.
     let classId=-1,confidence=0;
     for(const c of PPE_CLASS_IDS){
       const score=value(4+c,a);
@@ -237,25 +248,30 @@ function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
   detections.forEach(d=>{
     const x=d.x*w,y=d.y*h,bw=d.width*w,bh=d.height*h;
     const label=String(d.label||'').replaceAll('_',' ').toUpperCase();
-    const violation=label.startsWith('NO-');
-    const color=violation?'#ff5b55':'#53e08b';
+    const violation=label.startsWith('NO-')||label==='NO_HARNESS';
+    const event=label==='FALL-DETECTED';
+    const color=violation?'#ff5b55':event?'#ffad42':label==='PERSON'?'#55b9ff':'#53e08b';
     ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;
     ctx.strokeRect(x,y,bw,bh);
     const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
     ctx.font=`${Math.max(14,w/55)}px Arial`;
     const tw=ctx.measureText(text).width+14,ty=Math.max(0,y-27);
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
-    if(violation)alerts.push(label);
+    if(violation||event)alerts.push(label.replaceAll('_',' '));
   });
-  const scoreOrder=['Gloves','NO-Gloves','Goggles','NO-Goggles','Mask','NO-Mask'];
+  const scoreOrder=[
+    'Goggles','Mask','Gloves','Hardhat','Safety Vest',
+    'NO-Goggles','NO-Mask','NO-Gloves','NO-Hardhat','NO-Safety Vest',
+    'No_Harness','Fall-Detected','Person'
+  ];
   const scoreText=scoreOrder.map(label=>`${label}: ${(((bestScores||{})[label]||0)*100).toFixed(1)}%`).join(' | ');
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
-    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and correct missing PPE. ${inferenceMs.toFixed(0)} ms/frame.`
+    ?`PPE / SAFETY ALERT: ${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and follow the lab's safety procedure. ${inferenceMs.toFixed(0)} ms/frame.`
     :detections.length
       ?`Supported PPE detections: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. Class scores — ${scoreText}. ${inferenceMs.toFixed(0)} ms/frame. A detected item does not confirm overall compliance.`
-      :`AI inference is running, but no PPE box reached its class-specific threshold. Class scores — ${scoreText}. Output: ${outputShape}. This is not proof of compliance.`;
-  $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · GOGGLES / GLOVES / MASK';
+      :`AI inference is running, but no class reached its display threshold. Scores — ${scoreText}. Output: ${outputShape}. No detection is not proof of compliance.`;
+  $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · 13 MODEL CLASSES';
   $('cameraFps').textContent=`${detections.length} BOXES · ${inferenceMs.toFixed(0)} ms`;
 }
 async function runDetection(){
@@ -301,7 +317,7 @@ async function startCamera(){
     try{
       await loadObjectModel();
       status.textContent='Mac webcam + on-device PPE detection active';
-      $('demoAlert').textContent='Browser AI is ready for safety goggles, gloves and face masks. Frames stay on this device. Red boxes are predicted missing-PPE classes and must be visually verified.';
+      $('demoAlert').textContent='Browser AI is ready for goggles, masks, gloves, hardhats, safety vests and the other model classes. Frames stay on this device. Predictions require visual verification.';
       $('startCamera').disabled=true;
       runDetection();
     }catch(modelErr){
@@ -389,7 +405,7 @@ async function startCamera(){
   try{
     await loadObjectModel();
     status.textContent='Mac webcam + on-device PPE detection active';
-    $('demoAlert').textContent='Browser AI is ready for safety goggles, gloves and face masks. Frames stay on this device. Red boxes are predicted missing-PPE classes and must be visually verified.';
+    $('demoAlert').textContent='Browser AI is ready for goggles, masks, gloves, hardhats, safety vests and the other model classes. Frames stay on this device. Predictions require visual verification.';
     $('startCamera').disabled=true;
     $('startCamera').textContent='Camera active';
     runDetection();
