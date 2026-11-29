@@ -3,7 +3,7 @@ const data={temp:27.4,humidity:54,gas:118,current:1.24};
 const baseline={temp:27.4,humidity:54,gas:118,current:1.24};
 const historyTemps=Array.from({length:24},(_,i)=>26.1+Math.sin(i*.58)*.65+i*.035);
 let events=[],activeFilter='ALL',timer=null;
-let objectModel=null, detectionLoop=null, lastDetectionAt=0;
+let objectModel=null, detectionLoop=null, detectionTimer=null, inferenceBusy=false;
 const thresholds={tempWarning:33,tempDanger:38,gasWarning:220,gasDanger:300,currentWarning:2.8,currentDanger:3.5};
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2500)}
 function setValue(id,value,unit){$(id).innerHTML=`${value}<span>${unit}</span>`}
@@ -91,170 +91,277 @@ function updateClock(){
   $('dateLabel').textContent=now.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
 }
 
-// Browser webcam preview. This displays live video only; it does not perform AI inference.
+// Browser webcam + on-device ONNX PPE inference.
+// Frames are processed in this browser; they are never posted to the Render server.
 let activeCameraStream=null;
+let inferenceCanvas=null;
+const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_640.onnx?download=true';
+const PPE_MODEL_SIZE=640;
+const PPE_CONFIDENCE=0.25;
+const PPE_IOU=0.45;
+const PPE_CLASSES=[
+  'Fall-Detected','Gloves','Goggles','Hardhat','Mask','NO-Gloves',
+  'NO-Goggles','NO-Hardhat','NO-Mask','NO-Safety Vest','No_Harness',
+  'Person','Safety Vest'
+];
+const PPE_CLASS_IDS=new Set([1,2,4,5,6,8]);
+
 async function loadObjectModel(){
-  // The PPE-specific YOLO model is loaded by the Flask service on Render.
-  $('demoAlert').textContent='Loading the goggles, gloves and mask detection model on the server…';
-  const response = await fetch('/api/load', {method:'POST'});
-  const result = await response.json().catch(()=>({}));
-  if (!response.ok || !result.ready) {
-    throw new Error(result.error || 'The server could not load the PPE model.');
+  if(objectModel)return true;
+  if(!window.ort)throw new Error('ONNX Runtime Web did not load. Check your internet connection and refresh.');
+  const ort=window.ort;
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.proxy=false;
+  $('demoAlert').textContent='Downloading the PPE ONNX model (~43 MB) to this browser…';
+  $('visionEngineStatus').textContent='DOWNLOADING ON-DEVICE PPE MODEL';
+  const response=await fetch(PPE_MODEL_URL,{mode:'cors',cache:'force-cache'});
+  if(!response.ok)throw new Error('Could not download the PPE model (HTTP '+response.status+').');
+  const modelBytes=new Uint8Array(await response.arrayBuffer());
+  objectModel=await ort.InferenceSession.create(modelBytes,{
+    executionProviders:['wasm'],
+    graphOptimizationLevel:'all',
+    executionMode:'sequential',
+    intraOpNumThreads:1
+  });
+  if(!objectModel.inputNames.length||!objectModel.outputNames.length){
+    objectModel=null;
+    throw new Error('The downloaded ONNX model has no usable input or output.');
   }
+  inferenceCanvas=document.createElement('canvas');
+  inferenceCanvas.width=PPE_MODEL_SIZE;
+  inferenceCanvas.height=PPE_MODEL_SIZE;
+  $('visionEngineStatus').textContent='ON-DEVICE ONNX PPE MODEL READY';
   return true;
 }
+
+function preparePPEInput(video){
+  const width=video.videoWidth,height=video.videoHeight,size=PPE_MODEL_SIZE;
+  const scale=Math.min(size/width,size/height);
+  const resizedWidth=Math.round(width*scale),resizedHeight=Math.round(height*scale);
+  const padX=Math.floor((size-resizedWidth)/2),padY=Math.floor((size-resizedHeight)/2);
+  const ctx=inferenceCanvas.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='rgb(114,114,114)';
+  ctx.fillRect(0,0,size,size);
+  ctx.drawImage(video,padX,padY,resizedWidth,resizedHeight);
+  const rgba=ctx.getImageData(0,0,size,size).data;
+  const plane=size*size;
+  const input=new Float32Array(3*plane);
+  for(let i=0,p=0;i<plane;i++,p+=4){
+    input[i]=rgba[p]/255;
+    input[plane+i]=rgba[p+1]/255;
+    input[2*plane+i]=rgba[p+2]/255;
+  }
+  return {
+    tensor:new window.ort.Tensor('float32',input,[1,3,size,size]),
+    transform:{scale,padX,padY,width,height}
+  };
+}
+
+function intersectionOverUnion(a,b){
+  const x1=Math.max(a.x1,b.x1),y1=Math.max(a.y1,b.y1);
+  const x2=Math.min(a.x2,b.x2),y2=Math.min(a.y2,b.y2);
+  const intersection=Math.max(0,x2-x1)*Math.max(0,y2-y1);
+  const areaA=Math.max(0,a.x2-a.x1)*Math.max(0,a.y2-a.y1);
+  const areaB=Math.max(0,b.x2-b.x1)*Math.max(0,b.y2-b.y1);
+  return intersection/Math.max(1e-9,areaA+areaB-intersection);
+}
+
+function decodePPEOutput(outputTensor,transform){
+  const dims=outputTensor.dims,data=outputTensor.data;
+  if(dims.length!==3)throw new Error('Unexpected model output dimensions: '+dims.join('×'));
+  const channelMajor=dims[1]===17;
+  const numClasses=channelMajor?dims[1]-4:dims[2]-4;
+  const anchors=channelMajor?dims[2]:dims[1];
+  if(numClasses!==PPE_CLASSES.length)throw new Error('PPE model class count mismatch: '+numClasses);
+  const value=(channel,anchor)=>channelMajor
+    ?data[channel*anchors+anchor]
+    :data[anchor*(numClasses+4)+channel];
+  const candidates=[];
+  for(let a=0;a<anchors;a++){
+    let classId=-1,confidence=0;
+    for(let c=0;c<numClasses;c++){
+      const score=value(4+c,a);
+      if(score>confidence){confidence=score;classId=c;}
+    }
+    if(confidence<PPE_CONFIDENCE||!PPE_CLASS_IDS.has(classId))continue;
+    const cx=value(0,a),cy=value(1,a),bw=value(2,a),bh=value(3,a);
+    const x1=Math.max(0,Math.min(transform.width,(cx-bw/2-transform.padX)/transform.scale));
+    const y1=Math.max(0,Math.min(transform.height,(cy-bh/2-transform.padY)/transform.scale));
+    const x2=Math.max(0,Math.min(transform.width,(cx+bw/2-transform.padX)/transform.scale));
+    const y2=Math.max(0,Math.min(transform.height,(cy+bh/2-transform.padY)/transform.scale));
+    if(x2<=x1||y2<=y1)continue;
+    candidates.push({classId,confidence,x1,y1,x2,y2});
+  }
+  // Class-aware NMS: suppress duplicate boxes for the same PPE class only.
+  candidates.sort((a,b)=>b.confidence-a.confidence);
+  const kept=[];
+  for(const candidate of candidates){
+    if(kept.some(other=>other.classId===candidate.classId&&intersectionOverUnion(candidate,other)>PPE_IOU))continue;
+    kept.push(candidate);
+    if(kept.length>=60)break;
+  }
+  return kept.map(d=>({
+    label:PPE_CLASSES[d.classId],
+    confidence:d.confidence,
+    x:d.x1/transform.width,
+    y:d.y1/transform.height,
+    width:(d.x2-d.x1)/transform.width,
+    height:(d.y2-d.y1)/transform.height
+  }));
+}
+
 function drawObjectPredictions(detections){
   const video=$('cameraVideo'),canvas=$('aiOverlay'),ctx=canvas.getContext('2d');
   const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   ctx.clearRect(0,0,w,h);
-
-  // Ignore hardhats, vests, people and other classes: this webcam feature
-  // is scoped to goggles, gloves and face masks only.
-  const supportedLabels=new Set(['GOGGLES','NO-GOGGLES','GLOVES','NO-GLOVES','MASK','NO-MASK']);
-  const selected=detections.filter(d=>{
-    const key=String(d.label||'').trim().toUpperCase().replace(/[ _]+/g,'-');
-    return supportedLabels.has(key);
-  });
   const alerts=[];
-  selected.forEach(d=>{
+  detections.forEach(d=>{
     const x=d.x*w,y=d.y*h,bw=d.width*w,bh=d.height*h;
     const label=String(d.label||'').replaceAll('_',' ').toUpperCase();
-    const normalized=label.replace(/[ -]+/g,'-');
-    const violation=normalized.startsWith('NO-');
+    const violation=label.startsWith('NO-');
     const color=violation?'#ff5b55':'#53e08b';
-    ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.strokeRect(x,y,bw,bh);
-    const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
-    ctx.font=`${Math.max(14,w/55)}px Arial`;
-    const tw=ctx.measureText(text).width+14, ty=Math.max(0,y-27);
+    ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;
+    ctx.strokeRect(x,y,bw,bh);
+    const text=\`\${label} \${(d.confidence*100).toFixed(0)}%\`;
+    ctx.font=\`\${Math.max(14,w/55)}px Arial\`;
+    const tw=ctx.measureText(text).width+14,ty=Math.max(0,y-27);
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
-    if(violation) alerts.push(label);
+    if(violation)alerts.push(label);
   });
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
-    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} detected. Please verify the person and correct the missing PPE.`
-    :selected.length
-      ?`Detected supported PPE: ${selected.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. This does not confirm that all required PPE is correctly worn.`
-      :'No goggles, gloves or mask classes were detected confidently in this frame. This is not proof of PPE compliance; keep the face and hands visible and well lit.';
-  $('visionEngineStatus').textContent='LIVE PPE YOLO · GOGGLES / GLOVES / MASK';
-  $('cameraFps').textContent=`${selected.length} PPE DETECTIONS`;
+    ?\`PPE WARNING: \${[...new Set(alerts)].join(', ')} predicted. Please verify the highlighted area and correct the missing PPE.\`
+    :detections.length
+      ?\`Supported PPE detected: \${detections.map(d=>\`\${d.label} \${(d.confidence*100).toFixed(0)}%\`).join(' · ')}. A detected item does not confirm overall compliance.\`
+      :'No goggles, gloves or mask classes were detected confidently in this frame. This is not proof of compliance; keep the face and hands visible and well lit.';
+  $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · GOGGLES / GLOVES / MASK';
+  $('cameraFps').textContent=\`\${detections.length} PPE BOXES\`;
 }
+
 async function runDetection(){
-  if(!activeCameraStream)return;
+  if(!activeCameraStream||!objectModel||inferenceBusy)return;
   const video=$('cameraVideo');
-  if(video.readyState<2){detectionLoop=requestAnimationFrame(runDetection);return;}
-  const canvas=document.createElement('canvas');
-  canvas.width=640;canvas.height=Math.round(640*video.videoHeight/video.videoWidth);
-  const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  if(video.readyState<2||!video.videoWidth){
+    detectionLoop=requestAnimationFrame(runDetection);
+    return;
+  }
+  inferenceBusy=true;
   try{
-    const response=await fetch('/api/detect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:canvas.toDataURL('image/jpeg',0.72)})});
-    const result=await response.json();
-    if(!response.ok) throw new Error(result.error||'PPE model request failed');
-    drawObjectPredictions(result.detections||[]);
+    const prepared=preparePPEInput(video);
+    const feeds={[objectModel.inputNames[0]]:prepared.tensor};
+    const outputs=await objectModel.run(feeds);
+    const outputTensor=outputs[objectModel.outputNames[0]]||outputs[Object.keys(outputs)[0]];
+    drawObjectPredictions(decodePPEOutput(outputTensor,prepared.transform));
   }catch(err){
     $('demoAlert').className='demo-alert warning';
-    $('demoAlert').textContent='PPE detection service error: '+err.message;
-    $('visionEngineStatus').textContent='PPE SERVICE ERROR';
+    $('demoAlert').textContent='Browser PPE inference error: '+(err.message||String(err));
+    $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE ERROR';
+  }finally{
+    inferenceBusy=false;
+    // Run at a deliberately modest rate to keep browser CPU and memory use reasonable.
+    if(activeCameraStream)detectionTimer=setTimeout(()=>{detectionLoop=requestAnimationFrame(runDetection)},900);
   }
-  if(activeCameraStream) setTimeout(()=>{detectionLoop=requestAnimationFrame(runDetection)},500);
 }
+
 async function startCamera(){
   const status=$('cameraStatusText');
   const video=$('cameraVideo');
-  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     $('cameraMessage').textContent='Secure camera access required';
-    $('cameraHelp').textContent='Run through VS Code Live Server at http://localhost, not by opening the HTML file directly.';
-    status.textContent='Open with Live Server (localhost)';
-    toast('Camera access requires localhost or HTTPS.');
+    $('cameraHelp').textContent='Open this website over HTTPS or use http://localhost.';
+    status.textContent='Open with HTTPS or localhost';
+    toast('Camera access requires HTTPS or localhost.');
     return;
   }
   try{
     status.textContent='Requesting Mac webcam permission…';
     $('cameraMessage').textContent='Waiting for camera permission…';
-    // Ask the browser for its default Mac webcam directly. Do not enumerate devices first:
-    // macOS/Chrome can return an empty device list until permission has been granted.
     let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
-        audio: false
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},
+        audio:false
       });
-    } catch (firstError) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }catch(firstError){
+      stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
     }
-    activeCameraStream = stream;
-    video.pause();
-    video.srcObject = stream;
-    video.muted = true;
-    video.autoplay = true;
-    video.playsInline = true;
+    activeCameraStream=stream;
+    video.pause();video.srcObject=stream;video.muted=true;video.autoplay=true;video.playsInline=true;
     $('cameraScreen').classList.add('camera-active');
-    $('cameraPlaceholder').hidden = true;
-    $('demoCameraImage').hidden = true;
-    $('demoDetectionBox').hidden = true;
+    $('cameraPlaceholder').hidden=true;
+    $('demoCameraImage').hidden=true;
+    $('demoDetectionBox').hidden=true;
     $('cameraSignal').textContent='LIVE';
     $('cameraLed').classList.add('camera-led-live');
     $('cameraFps').textContent='STARTING…';
     $('startCamera').disabled=true;
     $('stopCamera').disabled=false;
-    $('visionEngineStatus').textContent='LIVE MAC WEBCAM · LOADING AI';
+    $('visionEngineStatus').textContent='LIVE CAMERA · LOADING ON-DEVICE AI';
     status.textContent='Mac webcam connected · starting video…';
-    // Wait for the actual video frame dimensions before starting inference.
-    await new Promise((resolve, reject) => {
-      if (video.readyState >= 2 && video.videoWidth) return resolve();
-      const timeout = setTimeout(() => reject(new Error('Camera connected but no video frames arrived. Check macOS camera permission and close other camera apps.')), 10000);
-      video.onloadedmetadata = () => { video.play().then(() => { clearTimeout(timeout); resolve(); }).catch(err => { clearTimeout(timeout); reject(err); }); };
-      video.onerror = () => { clearTimeout(timeout); reject(new Error('The browser could not read the webcam stream.')); };
+    await new Promise((resolve,reject)=>{
+      if(video.readyState>=2&&video.videoWidth)return resolve();
+      const timeout=setTimeout(()=>reject(new Error('Camera connected but no video frames arrived. Check macOS camera permission and close other camera apps.')),10000);
+      video.onloadedmetadata=()=>video.play().then(()=>{clearTimeout(timeout);resolve();}).catch(err=>{clearTimeout(timeout);reject(err);});
+      video.onerror=()=>{clearTimeout(timeout);reject(new Error('The browser could not read the webcam stream.'));};
     });
     await video.play();
     $('cameraFps').textContent='LIVE';
     $('demoAlert').className='demo-alert';
-    $('demoAlert').textContent='Camera is live. Loading the object-detection model…';
-    status.textContent='Mac webcam live · loading AI model…';
+    $('demoAlert').textContent='Camera is live. Loading the PPE model into this browser…';
+    status.textContent='Mac webcam live · loading browser PPE model…';
     toast('Mac laptop camera connected.');
-    try {
-      await loadObjectModel();
-      status.textContent='Mac webcam + PPE detection active';
-      $('demoAlert').textContent='Live PPE analysis is active for safety goggles, gloves and face masks. Red boxes indicate a model-predicted missing-PPE class; verify every alert visually.';
-      runDetection();
-    } catch(modelErr) {
-      status.textContent='Camera live · PPE model unavailable';
-      $('demoAlert').textContent='The camera is working, but the server could not load the PPE model: '+modelErr.message;
-      $('visionEngineStatus').textContent='LIVE CAMERA · AI MODEL UNAVAILABLE';
-    }
-  } catch(err) {
+    await loadObjectModel();
+    status.textContent='Mac webcam + on-device PPE detection active';
+    $('demoAlert').textContent='Browser AI is ready for safety goggles, gloves and face masks. Frames remain on this device; red boxes are predicted missing-PPE classes and must be visually verified.';
+    runDetection();
+  }catch(err){
     if(activeCameraStream){activeCameraStream.getTracks().forEach(t=>t.stop());activeCameraStream=null;}
     $('cameraScreen').classList.remove('camera-active');
     $('cameraPlaceholder').hidden=false;
     $('startCamera').disabled=false;
     $('stopCamera').disabled=true;
-    let message='Camera could not start: '+(err.message||err.name||'unknown error');
-    if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError') {
-      message='Camera permission denied. On Mac: System Settings → Privacy & Security → Camera → enable Google Chrome. Also allow Camera for localhost in Chrome site settings.';
-    } else if(err.name==='NotFoundError'||err.name==='DevicesNotFoundError') {
+    let message='Camera or model could not start: '+(err.message||err.name||'unknown error');
+    if(err.name==='NotAllowedError'||err.name==='PermissionDeniedError'){
+      message='Camera permission denied. On Mac: System Settings → Privacy & Security → Camera → enable Google Chrome.';
+    }else if(err.name==='NotFoundError'||err.name==='DevicesNotFoundError'){
       message='No camera found. Check the Mac camera or connect a USB webcam.';
-    } else if(err.name==='NotReadableError'||err.name==='TrackStartError') {
+    }else if(err.name==='NotReadableError'||err.name==='TrackStartError'){
       message='Camera is busy. Quit FaceTime, Photo Booth, Zoom, Teams and other apps using the camera, then retry.';
     }
     $('cameraMessage').textContent='Camera unavailable';
     $('cameraHelp').textContent=message;
     status.textContent=message;
-    toast('Unable to open Mac webcam.');
+    $('visionEngineStatus').textContent='CAMERA / MODEL NOT READY';
+    $('startCamera').disabled=false;
+    $('stopCamera').disabled=true;
+    toast('Unable to start the webcam PPE detector.');
   }
 }
 function stopCamera(){
-  if(detectionLoop)cancelAnimationFrame(detectionLoop);detectionLoop=null;const overlay=$('aiOverlay');if(overlay){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);}
+  if(detectionLoop)cancelAnimationFrame(detectionLoop);
+  if(detectionTimer)clearTimeout(detectionTimer);
+  detectionLoop=null;detectionTimer=null;inferenceBusy=false;
+  const overlay=$('aiOverlay');
+  if(overlay){const ctx=overlay.getContext('2d');ctx.clearRect(0,0,overlay.width,overlay.height);}
   if(activeCameraStream){activeCameraStream.getTracks().forEach(track=>track.stop());activeCameraStream=null;}
-  $('cameraVideo').srcObject=null;$('cameraScreen').classList.remove('camera-active');$('cameraPlaceholder').hidden=false;
-  $('cameraMessage').textContent='Camera is off';$('cameraHelp').textContent='Allow camera access to view a live feed.';
-  $('cameraSignal').textContent='CAMERA OFF';$('visionEngineStatus').textContent='AI MODEL IDLE';
-  $('cameraLed').classList.remove('camera-led-live');$('cameraFps').textContent='— FPS';
-  $('startCamera').disabled=false;$('stopCamera').disabled=true;$('cameraStatusText').textContent='Camera stopped';
+  $('cameraVideo').srcObject=null;
+  $('cameraScreen').classList.remove('camera-active');
+  $('cameraPlaceholder').hidden=false;
+  $('cameraMessage').textContent='Camera is off';
+  $('cameraHelp').textContent='Allow camera access to view a live feed.';
+  $('cameraSignal').textContent='CAMERA OFF';
+  $('visionEngineStatus').textContent=objectModel?'ON-DEVICE PPE MODEL READY · CAMERA OFF':'ON-DEVICE PPE MODEL · NOT LOADED';
+  $('cameraLed').classList.remove('camera-led-live');
+  $('cameraFps').textContent='— FPS';
+  $('startCamera').disabled=false;
+  $('stopCamera').disabled=true;
+  $('cameraStatusText').textContent='Camera stopped';
 }
 $('startCamera').addEventListener('click',startCamera);
 $('stopCamera').addEventListener('click',stopCamera);
 window.addEventListener('pagehide',stopCamera);
-
 
 // Sample-image inspection: deliberately separate from real webcam inference.
 const visionDemoCases={
