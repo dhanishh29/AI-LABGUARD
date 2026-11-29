@@ -95,8 +95,8 @@ function updateClock(){
 // Frames are processed in this browser; they are never posted to the Render server.
 let activeCameraStream=null;
 let inferenceCanvas=null;
-const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_896.onnx?download=true';
-const PPE_MODEL_SIZE=896;
+const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_640.onnx?download=true';
+const PPE_MODEL_SIZE=640;
 const PPE_CLASS_THRESHOLDS={
   'Fall-Detected':0.28,
   'Gloves':0.16,
@@ -195,31 +195,28 @@ function decodePPEOutput(outputTensor,transform){
     ?data[channel*anchors+anchor]
     :data[anchor*17+channel];
 
-  // Keep the strongest score for each supported class, even when it is
-  // below the drawing threshold. This makes "no box" cases diagnosable.
+  // Record every class score and generate a candidate for each class
+  // independently. A single anchor can carry useful PPE and Person scores;
+  // choosing only its top class can hide a PPE result behind Person.
   const bestScores={};
   for(const classId of PPE_CLASS_IDS)bestScores[PPE_CLASSES[classId]]=0;
   const candidates=[];
   for(let a=0;a<anchors;a++){
-    // Score every class exported by this model: PPE worn, missing-PPE
-    // labels, person, fall detection and harness-related detection.
-    let classId=-1,confidence=0;
-    for(const c of PPE_CLASS_IDS){
-      const score=value(4+c,a);
-      if(score>bestScores[PPE_CLASSES[c]])bestScores[PPE_CLASSES[c]]=score;
-      if(score>confidence){confidence=score;classId=c;}
-    }
-    if(classId<0)continue;
-    const label=PPE_CLASSES[classId];
-    const classThreshold=PPE_CLASS_THRESHOLDS[label]??0.20;
-    if(confidence<classThreshold)continue;
     const cx=value(0,a),cy=value(1,a),bw=value(2,a),bh=value(3,a);
     const x1=Math.max(0,Math.min(transform.width,(cx-bw/2-transform.padX)/transform.scale));
     const y1=Math.max(0,Math.min(transform.height,(cy-bh/2-transform.padY)/transform.scale));
     const x2=Math.max(0,Math.min(transform.width,(cx+bw/2-transform.padX)/transform.scale));
     const y2=Math.max(0,Math.min(transform.height,(cy+bh/2-transform.padY)/transform.scale));
     if(x2<=x1||y2<=y1)continue;
-    candidates.push({classId,confidence,x1,y1,x2,y2});
+
+    for(const classId of PPE_CLASS_IDS){
+      const label=PPE_CLASSES[classId];
+      const score=value(4+classId,a);
+      if(Number.isFinite(score)&&score>bestScores[label])bestScores[label]=score;
+      const classThreshold=PPE_CLASS_THRESHOLDS[label]??0.20;
+      if(!Number.isFinite(score)||score<classThreshold)continue;
+      candidates.push({classId,confidence:score,x1,y1,x2,y2});
+    }
   }
 
   candidates.sort((a,b)=>b.confidence-a.confidence);
