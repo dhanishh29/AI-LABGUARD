@@ -373,7 +373,7 @@ function showVisionDemo(key){
   const image=$('demoCameraImage'),box=$('demoDetectionBox'),alert=$('demoAlert'),video=$('cameraVideo');
   if(key==='clear'){
     image.hidden=true;box.hidden=true;alert.className='demo-alert';alert.textContent='Sample cleared. Start the webcam for a live video preview.';
-    video.style.visibility='visible';$('visionEngineStatus').textContent='LIVE PREVIEW · AI MODEL NOT CONNECTED';
+    video.style.visibility='visible';$('visionEngineStatus').textContent=objectModel?'ON-DEVICE PPE MODEL READY · LIVE CAMERA AVAILABLE':'ON-DEVICE PPE MODEL · START CAMERA TO LOAD';
     return;
   }
   const item=visionDemoCases[key];if(!item)return;
