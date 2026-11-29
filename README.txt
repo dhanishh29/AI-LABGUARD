@@ -2,8 +2,12 @@ AI-LABGUARD — BROWSER-BASED PPE WEBCAM MONITORING
 
 WHAT THE LIVE WEBCAM CHECKS
 - Safety goggles / NO-Goggles
-- Gloves / NO-Gloves
 - Face mask / NO-Mask
+- Gloves / NO-Gloves
+- Hardhat / NO-Hardhat
+- Safety vest / NO-Safety Vest
+- Person detection
+- Fall-Detected and No_Harness model cues
 
 HOW THE LIVE WEBCAM WORKS
 - The website is served by the lightweight Flask app.
