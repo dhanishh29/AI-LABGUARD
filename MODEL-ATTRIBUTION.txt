@@ -4,7 +4,7 @@ Model
 - Name: SafetyVision YOLOv8 PPE Detection (v2, 640 input)
 - Author / Hugging Face account: ayushgupta7777
 - Model repository: https://huggingface.co/ayushgupta7777/safetyvision-yolov8
-- Model file used: v2/best_640.onnx (~42.7 MB)
+- Model file used: v2/best_896.onnx (~42.8 MB)
 - Licence stated by upstream model card: GNU Affero General Public License v3.0 (AGPL-3.0)
 
 Selected classes used by AI-LABGUARD
