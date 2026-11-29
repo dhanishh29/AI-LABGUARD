@@ -2,7 +2,9 @@ const $=id=>document.getElementById(id);
 const data={temp:27.4,humidity:54,gas:118,current:1.24};
 const baseline={temp:27.4,humidity:54,gas:118,current:1.24};
 const historyTemps=Array.from({length:24},(_,i)=>26.1+Math.sin(i*.58)*.65+i*.035);
-let events=[],activeFilter='ALL',timer=null;
+let events=[],activeFilter='ALL',timer=null,eventSequence=0;
+let activePPEViolations=new Set();
+const lastPPEEventAt=new Map();
 let objectModel=null, detectionLoop=null, detectionTimer=null, inferenceBusy=false;
 const thresholds={tempWarning:33,tempDanger:38,gasWarning:220,gasDanger:300,currentWarning:2.8,currentDanger:3.5};
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2500)}
@@ -49,11 +51,47 @@ function renderEvents(){
   const visible=events.filter(e=>activeFilter==='ALL'||e.level===activeFilter);
   $('allCount').textContent=events.length;
   $('eventCount').textContent=`${visible.length} of ${events.length} event${events.length===1?'':'s'}`;
-  $('eventRows').innerHTML=visible.length?visible.map(e=>`<tr><td><strong>${e.id}</strong></td><td>${e.time}</td><td>${e.source}</td><td>${e.description}</td><td><span class="level-pill ${e.level.toLowerCase()}">${e.level}</span></td><td>${e.status}</td></tr>`).join(''):'<tr><td colspan="6" class="empty-cell">No events match this filter.</td></tr>';
+  $('eventRows').innerHTML=visible.length?visible.map(e=>`<tr><td><strong>${e.id}</strong></td><td>${e.time}</td><td>${e.source}</td><td>${e.description}</td><td><span class="level-pill ${e.level.toLowerCase()}">${e.level}</span></td><td>${e.status}</td></tr>`).join(''):`<tr><td colspan="6" class="empty-cell">${activeFilter==='ALL'?'No records yet. Start webcam analysis to capture predicted missing-PPE alerts.':'No records match this filter.'}</td></tr>`;
 }
-function logEvent(level,description){
-  events.unshift({id:'ALG-'+String(Date.now()).slice(-6),time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),source:'SCENARIO SIMULATOR',description,level,status:'DEMO · REVIEW'});
+function nextEventId(){
+  eventSequence=(eventSequence+1)%1000;
+  return 'ALG-'+String(Date.now()).slice(-6)+'-'+String(eventSequence).padStart(3,'0');
+}
+function logEvent(level,description,source='SCENARIO SIMULATOR',status='DEMO · REVIEW'){
+  events.unshift({id:nextEventId(),time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),source,description,level,status});
+  if(events.length>200)events.length=200;
   renderEvents();
+}
+function logPPEViolationRecords(detections){
+  const violations=new Map();
+  detections.forEach(d=>{
+    const label=String(d.label||'');
+    if(!label.startsWith('NO-'))return;
+    const previous=violations.get(label);
+    if(!previous||d.confidence>previous.confidence)violations.set(label,d);
+  });
+  const currentLabels=new Set(violations.keys());
+  const displayNames={
+    'NO-Mask':'NO MASK',
+    'NO-Safety Vest':'NO SAFETY VEST',
+    'NO-Hardhat':'NO HARDHAT',
+    'NO-Goggles':'NO GOGGLES',
+    'NO-Gloves':'NO GLOVES'
+  };
+  const now=Date.now();
+  violations.forEach((d,label)=>{
+    const lastLogged=lastPPEEventAt.get(label)||0;
+    if(activePPEViolations.has(label)||now-lastLogged<20000)return;
+    const confidence=(d.confidence*100).toFixed(0);
+    logEvent(
+      'WARNING',
+      `${displayNames[label]||label.toUpperCase()} predicted at ${confidence}% confidence. Visually verify the highlighted person and required PPE.`,
+      'AI PPE DETECTOR',
+      'AI PREDICTION · VERIFY'
+    );
+    lastPPEEventAt.set(label,now);
+  });
+  activePPEViolations=currentLabels;
 }
 function tick(){
   data.temp=Math.max(25,Math.min(39,data.temp+(Math.random()-.49)*.45));
@@ -257,6 +295,7 @@ function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
     if(violation)alerts.push(label);
   });
+  logPPEViolationRecords(detections);
   const scoreOrder=[
     'Goggles','Mask','Gloves','Hardhat','Safety Vest',
     'NO-Goggles','NO-Mask','NO-Gloves','NO-Hardhat','NO-Safety Vest'
@@ -418,6 +457,7 @@ async function startCamera(){
   }
 }
 function stopCamera(){
+  activePPEViolations.clear();
   if(detectionLoop)cancelAnimationFrame(detectionLoop);
   if(detectionTimer)clearTimeout(detectionTimer);
   detectionLoop=null;detectionTimer=null;inferenceBusy=false;
