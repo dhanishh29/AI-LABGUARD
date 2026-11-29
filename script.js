@@ -97,7 +97,7 @@ let activeCameraStream=null;
 let inferenceCanvas=null;
 const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_640.onnx?download=true';
 const PPE_MODEL_SIZE=640;
-const PPE_CONFIDENCE=0.25;
+const PPE_CONFIDENCE=0.20;
 const PPE_IOU=0.45;
 const PPE_CLASSES=[
   'Fall-Detected','Gloves','Goggles','Hardhat','Mask','NO-Gloves',
@@ -171,17 +171,28 @@ function decodePPEOutput(outputTensor,transform){
   const dims=outputTensor.dims,data=outputTensor.data;
   if(dims.length!==3)throw new Error('Unexpected model output dimensions: '+dims.join('×'));
   const channelMajor=dims[1]===17;
-  const numClasses=channelMajor?dims[1]-4:dims[2]-4;
+  if(!channelMajor && dims[2]!==17){
+    throw new Error('PPE model output should contain 17 channels; received '+dims.join('×'));
+  }
+  const numClasses=17-4;
   const anchors=channelMajor?dims[2]:dims[1];
   if(numClasses!==PPE_CLASSES.length)throw new Error('PPE model class count mismatch: '+numClasses);
   const value=(channel,anchor)=>channelMajor
     ?data[channel*anchors+anchor]
-    :data[anchor*(numClasses+4)+channel];
+    :data[anchor*17+channel];
+
+  // Keep the strongest score for each supported class, even when it is
+  // below the drawing threshold. This makes "no box" cases diagnosable.
+  const bestScores={};
+  for(const classId of PPE_CLASS_IDS)bestScores[PPE_CLASSES[classId]]=0;
   const candidates=[];
   for(let a=0;a<anchors;a++){
     let classId=-1,confidence=0;
     for(let c=0;c<numClasses;c++){
       const score=value(4+c,a);
+      if(PPE_CLASS_IDS.has(c)&&score>bestScores[PPE_CLASSES[c]]){
+        bestScores[PPE_CLASSES[c]]=score;
+      }
       if(score>confidence){confidence=score;classId=c;}
     }
     if(confidence<PPE_CONFIDENCE||!PPE_CLASS_IDS.has(classId))continue;
@@ -193,7 +204,7 @@ function decodePPEOutput(outputTensor,transform){
     if(x2<=x1||y2<=y1)continue;
     candidates.push({classId,confidence,x1,y1,x2,y2});
   }
-  // Class-aware NMS: suppress duplicate boxes for the same PPE class only.
+
   candidates.sort((a,b)=>b.confidence-a.confidence);
   const kept=[];
   for(const candidate of candidates){
@@ -201,7 +212,7 @@ function decodePPEOutput(outputTensor,transform){
     kept.push(candidate);
     if(kept.length>=60)break;
   }
-  return kept.map(d=>({
+  const detections=kept.map(d=>({
     label:PPE_CLASSES[d.classId],
     confidence:d.confidence,
     x:d.x1/transform.width,
@@ -209,9 +220,9 @@ function decodePPEOutput(outputTensor,transform){
     width:(d.x2-d.x1)/transform.width,
     height:(d.y2-d.y1)/transform.height
   }));
+  return {detections,bestScores,outputShape:dims.join('×')};
 }
-
-function drawObjectPredictions(detections){
+function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
   const video=$('cameraVideo'),canvas=$('aiOverlay'),ctx=canvas.getContext('2d');
   const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -224,22 +235,23 @@ function drawObjectPredictions(detections){
     const color=violation?'#ff5b55':'#53e08b';
     ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;
     ctx.strokeRect(x,y,bw,bh);
-    const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
-    ctx.font=`${Math.max(14,w/55)}px Arial`;
+    const text=\`\${label} \${(d.confidence*100).toFixed(0)}%\`;
+    ctx.font=\`\${Math.max(14,w/55)}px Arial\`;
     const tw=ctx.measureText(text).width+14,ty=Math.max(0,y-27);
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
     if(violation)alerts.push(label);
   });
+  const topScores=Object.entries(bestScores||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const scoreText=topScores.map(([label,score])=>\`\${label} \${(score*100).toFixed(1)}%\`).join(' · ');
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
-    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} predicted. Please verify the highlighted area and correct the missing PPE.`
+    ?\`PPE WARNING: \${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and correct missing PPE. \${inferenceMs.toFixed(0)} ms/frame.\`
     :detections.length
-      ?`Supported PPE detected: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. A detected item does not confirm overall compliance.`
-      :'No goggles, gloves or mask classes were detected confidently in this frame. This is not proof of compliance; keep the face and hands visible and well lit.';
+      ?\`Supported PPE detections: \${detections.map(d=>\`\${d.label} \${(d.confidence*100).toFixed(0)}%\`).join(' · ')}. \${inferenceMs.toFixed(0)} ms/frame. A detected item does not confirm overall compliance.\`
+      :\`AI inference is running, but no PPE box reached the 20% threshold. Highest class scores: \${scoreText||'not available'}. Output: \${outputShape}. This is not proof of compliance.\`;
   $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · GOGGLES / GLOVES / MASK';
-  $('cameraFps').textContent=`${detections.length} PPE BOXES`;
+  $('cameraFps').textContent=\`\${detections.length} BOXES · \${inferenceMs.toFixed(0)} ms\`;
 }
-
 async function runDetection(){
   if(!activeCameraStream||!objectModel||inferenceBusy)return;
   const video=$('cameraVideo');
@@ -249,11 +261,13 @@ async function runDetection(){
   }
   inferenceBusy=true;
   try{
+    const startedAt=performance.now();
     const prepared=preparePPEInput(video);
     const feeds={[objectModel.inputNames[0]]:prepared.tensor};
     const outputs=await objectModel.run(feeds);
     const outputTensor=outputs[objectModel.outputNames[0]]||outputs[Object.keys(outputs)[0]];
-    drawObjectPredictions(decodePPEOutput(outputTensor,prepared.transform));
+    const decoded=decodePPEOutput(outputTensor,prepared.transform);
+    drawObjectPredictions(decoded.detections,decoded.bestScores,performance.now()-startedAt,decoded.outputShape);
   }catch(err){
     $('demoAlert').className='demo-alert warning';
     $('demoAlert').textContent='Browser PPE inference error: '+(err.message||String(err));
