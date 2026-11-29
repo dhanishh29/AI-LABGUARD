@@ -152,7 +152,7 @@
             <div class="camera-controls"><button class="button button-light" id="startCamera">Use laptop camera</button><button class="button button-light" id="stopCamera" disabled>Stop camera</button><span id="cameraStatusText">Use your Mac built-in FaceTime camera or connected USB webcam</span></div>
             <div class="demo-inspector">
               <div class="demo-inspector-head"><b>LIVE WEBCAM ANALYSIS</b><span>ON-DEVICE ONNX MODEL</span></div>
-              <p>Live webcam analysis runs in this browser with ONNX Runtime Web. It checks safety goggles, gloves and face masks only; camera frames stay on this device. Red boxes flag predicted missing-PPE classes. Verify every result visually.</p>
+              <p>Live webcam analysis runs in this browser with ONNX Runtime Web. The 13-class model checks goggles, masks, gloves, hardhats, safety vests, missing-PPE labels, person, fall and harness-related cues. Camera frames stay on this device. Model predictions require visual verification.</p>
               <div class="demo-inspector-buttons">
                 <button type="button" data-vision-demo="ppe">Missing goggles</button>
                 <button type="button" data-vision-demo="smoke">Possible smoke</button>
