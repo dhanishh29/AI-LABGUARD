@@ -95,9 +95,12 @@ function updateClock(){
 // Frames are processed in this browser; they are never posted to the Render server.
 let activeCameraStream=null;
 let inferenceCanvas=null;
-const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_640.onnx?download=true';
-const PPE_MODEL_SIZE=640;
-const PPE_CONFIDENCE=0.20;
+const PPE_MODEL_URL='https://huggingface.co/ayushgupta7777/safetyvision-yolov8/resolve/main/v2/best_896.onnx?download=true';
+const PPE_MODEL_SIZE=896;
+const PPE_CLASS_THRESHOLDS={
+  'Gloves':0.16,'Goggles':0.20,'Mask':0.12,
+  'NO-Gloves':0.16,'NO-Goggles':0.18,'NO-Mask':0.12
+};
 const PPE_IOU=0.45;
 const PPE_CLASSES=[
   'Fall-Detected','Gloves','Goggles','Hardhat','Mask','NO-Gloves',
@@ -187,15 +190,18 @@ function decodePPEOutput(outputTensor,transform){
   for(const classId of PPE_CLASS_IDS)bestScores[PPE_CLASSES[classId]]=0;
   const candidates=[];
   for(let a=0;a<anchors;a++){
+    // Score only the six PPE classes used by this project. The model also
+    // predicts people, hardhats and vests, which are intentionally out of scope.
     let classId=-1,confidence=0;
-    for(let c=0;c<numClasses;c++){
+    for(const c of PPE_CLASS_IDS){
       const score=value(4+c,a);
-      if(PPE_CLASS_IDS.has(c)&&score>bestScores[PPE_CLASSES[c]]){
-        bestScores[PPE_CLASSES[c]]=score;
-      }
+      if(score>bestScores[PPE_CLASSES[c]])bestScores[PPE_CLASSES[c]]=score;
       if(score>confidence){confidence=score;classId=c;}
     }
-    if(confidence<PPE_CONFIDENCE||!PPE_CLASS_IDS.has(classId))continue;
+    if(classId<0)continue;
+    const label=PPE_CLASSES[classId];
+    const classThreshold=PPE_CLASS_THRESHOLDS[label]??0.20;
+    if(confidence<classThreshold)continue;
     const cx=value(0,a),cy=value(1,a),bw=value(2,a),bh=value(3,a);
     const x1=Math.max(0,Math.min(transform.width,(cx-bw/2-transform.padX)/transform.scale));
     const y1=Math.max(0,Math.min(transform.height,(cy-bh/2-transform.padY)/transform.scale));
