@@ -7,13 +7,20 @@ Model
 - Model file used: v2/best_896.onnx (~42.8 MB)
 - Licence stated by upstream model card: GNU Affero General Public License v3.0 (AGPL-3.0)
 
-Selected classes used by AI-LABGUARD
+Selected classes used by AI-LABGUARD (all 13 model outputs)
+- Fall-Detected
 - Gloves
 - Goggles
+- Hardhat
 - Mask
 - NO-Gloves
 - NO-Goggles
+- NO-Hardhat
 - NO-Mask
+- NO-Safety Vest
+- No_Harness
+- Person
+- Safety Vest
 
 The website filters out all other model classes. The model itself contains additional classes.
 
