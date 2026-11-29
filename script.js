@@ -224,20 +224,20 @@ function drawObjectPredictions(detections){
     const color=violation?'#ff5b55':'#53e08b';
     ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;
     ctx.strokeRect(x,y,bw,bh);
-    const text=\`\${label} \${(d.confidence*100).toFixed(0)}%\`;
-    ctx.font=\`\${Math.max(14,w/55)}px Arial\`;
+    const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
+    ctx.font=`${Math.max(14,w/55)}px Arial`;
     const tw=ctx.measureText(text).width+14,ty=Math.max(0,y-27);
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
     if(violation)alerts.push(label);
   });
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
-    ?\`PPE WARNING: \${[...new Set(alerts)].join(', ')} predicted. Please verify the highlighted area and correct the missing PPE.\`
+    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} predicted. Please verify the highlighted area and correct the missing PPE.`
     :detections.length
-      ?\`Supported PPE detected: \${detections.map(d=>\`\${d.label} \${(d.confidence*100).toFixed(0)}%\`).join(' · ')}. A detected item does not confirm overall compliance.\`
+      ?`Supported PPE detected: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. A detected item does not confirm overall compliance.`
       :'No goggles, gloves or mask classes were detected confidently in this frame. This is not proof of compliance; keep the face and hands visible and well lit.';
   $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · GOGGLES / GLOVES / MASK';
-  $('cameraFps').textContent=\`\${detections.length} PPE BOXES\`;
+  $('cameraFps').textContent=`${detections.length} PPE BOXES`;
 }
 
 async function runDetection(){
