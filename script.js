@@ -235,22 +235,22 @@ function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
     const color=violation?'#ff5b55':'#53e08b';
     ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;
     ctx.strokeRect(x,y,bw,bh);
-    const text=\`\${label} \${(d.confidence*100).toFixed(0)}%\`;
-    ctx.font=\`\${Math.max(14,w/55)}px Arial\`;
+    const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
+    ctx.font=`${Math.max(14,w/55)}px Arial`;
     const tw=ctx.measureText(text).width+14,ty=Math.max(0,y-27);
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
     if(violation)alerts.push(label);
   });
   const topScores=Object.entries(bestScores||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const scoreText=topScores.map(([label,score])=>\`\${label} \${(score*100).toFixed(1)}%\`).join(' · ');
+  const scoreText=topScores.map(([label,score])=>`${label} ${(score*100).toFixed(1)}%`).join(' · ');
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
-    ?\`PPE WARNING: \${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and correct missing PPE. \${inferenceMs.toFixed(0)} ms/frame.\`
+    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and correct missing PPE. ${inferenceMs.toFixed(0)} ms/frame.`
     :detections.length
-      ?\`Supported PPE detections: \${detections.map(d=>\`\${d.label} \${(d.confidence*100).toFixed(0)}%\`).join(' · ')}. \${inferenceMs.toFixed(0)} ms/frame. A detected item does not confirm overall compliance.\`
-      :\`AI inference is running, but no PPE box reached the 20% threshold. Highest class scores: \${scoreText||'not available'}. Output: \${outputShape}. This is not proof of compliance.\`;
+      ?`Supported PPE detections: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. ${inferenceMs.toFixed(0)} ms/frame. A detected item does not confirm overall compliance.`
+      :`AI inference is running, but no PPE box reached the 20% threshold. Highest class scores: ${scoreText||'not available'}. Output: ${outputShape}. This is not proof of compliance.`;
   $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · GOGGLES / GLOVES / MASK';
-  $('cameraFps').textContent=\`\${detections.length} BOXES · \${inferenceMs.toFixed(0)} ms\`;
+  $('cameraFps').textContent=`${detections.length} BOXES · ${inferenceMs.toFixed(0)} ms`;
 }
 async function runDetection(){
   if(!activeCameraStream||!objectModel||inferenceBusy)return;
