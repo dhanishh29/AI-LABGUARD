@@ -66,3 +66,152 @@
 .ppe-record-tag{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #f0d7d4;background:#fbf2f1;border-radius:3px;color:#9b4e47;font:8px "DM Mono";letter-spacing:.04em;white-space:nowrap}
 .ppe-record-tag:before{content:"";width:5px;height:5px;border-radius:50%;background:#bd665d}
 @media(max-width:900px){.ppe-record-strip{align-items:flex-start;flex-direction:column;gap:10px}.ppe-record-tags{justify-content:flex-start}}
+
+
+/* Vision section layout refinement — prevent camera content from overlapping examples */
+.vision-grid{
+  align-items:start;
+  gap:16px;
+}
+.camera-panel{
+  display:flex;
+  flex-direction:column;
+  align-self:start;
+  min-height:0;
+  gap:0;
+}
+.camera-screen{
+  width:100%;
+  height:auto;
+  aspect-ratio:16 / 9;
+  min-height:220px;
+  max-height:420px;
+  flex:0 0 auto;
+}
+.camera-controls{
+  align-items:center;
+  gap:9px;
+  padding:12px 2px 4px;
+}
+.camera-controls span{
+  flex:1 1 100%;
+  margin:0;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.demo-inspector{
+  margin-top:10px;
+  padding:16px;
+  border-radius:4px;
+}
+.demo-inspector-head{
+  align-items:center;
+  line-height:1.5;
+  gap:8px 14px;
+}
+.demo-inspector p{
+  font-size:10px;
+  line-height:1.65;
+  margin:10px 0 13px;
+  max-width:78ch;
+  overflow-wrap:anywhere;
+}
+.demo-inspector-buttons{
+  gap:7px;
+}
+.demo-inspector-buttons button{
+  padding:8px 11px;
+  border-radius:3px;
+}
+.demo-alert{
+  margin-top:11px;
+  padding:10px 12px;
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.examples-heading{
+  align-items:flex-start;
+  flex-wrap:wrap;
+  gap:10px 20px;
+  margin:32px 0 16px;
+}
+.examples-heading>div{
+  min-width:0;
+  flex:1 1 420px;
+}
+.examples-heading>.module-chip{
+  flex:0 1 auto;
+  white-space:normal;
+  line-height:1.5;
+  text-align:center;
+}
+.vision-examples{
+  align-items:stretch;
+  gap:14px;
+}
+.example-card{
+  min-width:0;
+}
+.example-copy{
+  padding:14px;
+}
+.example-copy h4{
+  font-size:11px;
+  line-height:1.45;
+}
+.example-copy p{
+  font-size:9px;
+  line-height:1.65;
+}
+.examples-disclaimer{
+  margin-top:14px;
+  padding:12px 14px;
+  line-height:1.7;
+}
+@media(max-width:1120px){
+  .vision-grid{
+    grid-template-columns:minmax(0,1fr);
+    gap:16px;
+  }
+  .camera-panel{
+    width:100%;
+  }
+  .camera-screen{
+    min-height:260px;
+  }
+  .modules-card{
+    width:100%;
+  }
+  .examples-heading{
+    margin-top:36px;
+  }
+}
+@media(max-width:760px){
+  .camera-screen{
+    min-height:230px;
+    max-height:360px;
+  }
+  .camera-controls{
+    align-items:flex-start;
+  }
+  .camera-controls button{
+    flex:0 0 auto;
+  }
+  .demo-inspector{
+    padding:13px;
+  }
+  .examples-heading{
+    margin-top:30px;
+  }
+  .examples-heading>div{
+    flex-basis:100%;
+  }
+}
+@media(max-width:390px){
+  .camera-screen{
+    min-height:220px;
+  }
+  .demo-inspector-buttons button{
+    flex:1 1 calc(50% - 7px);
+  }
+}
