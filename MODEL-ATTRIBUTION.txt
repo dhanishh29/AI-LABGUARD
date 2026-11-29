@@ -1,0 +1,23 @@
+AI-LABGUARD — THIRD-PARTY MODEL ATTRIBUTION
+
+Model
+- Name: SafetyVision YOLOv8 PPE Detection (v2, 640 input)
+- Author / Hugging Face account: ayushgupta7777
+- Model repository: https://huggingface.co/ayushgupta7777/safetyvision-yolov8
+- Model file used: v2/best_640.onnx (~42.7 MB)
+- Licence stated by upstream model card: GNU Affero General Public License v3.0 (AGPL-3.0)
+
+Selected classes used by AI-LABGUARD
+- Gloves
+- Goggles
+- Mask
+- NO-Gloves
+- NO-Goggles
+- NO-Mask
+
+The website filters out all other model classes. The model itself contains additional classes.
+
+Evaluation and limitations
+The upstream model card reports class-level test metrics for PPE classes on its own held-out construction/industrial dataset. These figures are not a measurement of AI-LABGUARD performance in a laboratory. The training/evaluation domain differs from this project's target environment; lighting, camera angle, distance, occlusion and local PPE designs can affect results. A predicted NO-class is an alert for human review, not a definitive compliance finding. No detection is not proof of compliance.
+
+Please read the upstream model card and the full AGPL-3.0 licence before redistribution, modification or offering the modified application as a network service. Preserve applicable attribution and source-code obligations.
