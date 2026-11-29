@@ -248,7 +248,7 @@ function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
   detections.forEach(d=>{
     const x=d.x*w,y=d.y*h,bw=d.width*w,bh=d.height*h;
     const label=String(d.label||'').replaceAll('_',' ').toUpperCase();
-    const violation=label.startsWith('NO-')||label==='NO_HARNESS';
+    const violation=label.startsWith('NO-')||label==='NO HARNESS';
     const event=label==='FALL-DETECTED';
     const color=violation?'#ff5b55':event?'#ffad42':label==='PERSON'?'#55b9ff':'#53e08b';
     ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;
