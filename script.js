@@ -94,10 +94,13 @@ function updateClock(){
 // Browser webcam preview. This displays live video only; it does not perform AI inference.
 let activeCameraStream=null;
 async function loadObjectModel(){
-  // PPE-specific YOLO model runs locally through the Python service.
+  // The PPE-specific YOLO model is loaded by the Flask service on Render.
+  $('demoAlert').textContent='Loading the goggles, gloves and mask detection model on the server…';
   const response = await fetch('/api/load', {method:'POST'});
-  if (!response.ok) throw new Error('Local PPE detection service is not responding.');
-  $('demoAlert').textContent='PPE model is loading on this Mac…';
+  const result = await response.json().catch(()=>({}));
+  if (!response.ok || !result.ready) {
+    throw new Error(result.error || 'The server could not load the PPE model.');
+  }
   return true;
 }
 function drawObjectPredictions(detections){
@@ -105,27 +108,36 @@ function drawObjectPredictions(detections){
   const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   ctx.clearRect(0,0,w,h);
+
+  // Ignore hardhats, vests, people and other classes: this webcam feature
+  // is scoped to goggles, gloves and face masks only.
+  const supportedLabels=new Set(['GOGGLES','NO-GOGGLES','GLOVES','NO-GLOVES','MASK','NO-MASK']);
+  const selected=detections.filter(d=>{
+    const key=String(d.label||'').trim().toUpperCase().replace(/[ _]+/g,'-');
+    return supportedLabels.has(key);
+  });
   const alerts=[];
-  detections.forEach(d=>{
+  selected.forEach(d=>{
     const x=d.x*w,y=d.y*h,bw=d.width*w,bh=d.height*h;
-    const label=d.label, low=label.toLowerCase();
-    const violation=/no[-_ ]?(goggle|goggles|glove|gloves|hardhat|helmet|mask)|no[-_ ]?safety[-_ ]?vest/.test(low);
+    const label=String(d.label||'').replaceAll('_',' ').toUpperCase();
+    const normalized=label.replace(/[ -]+/g,'-');
+    const violation=normalized.startsWith('NO-');
     const color=violation?'#ff5b55':'#53e08b';
     ctx.lineWidth=Math.max(3,w/400);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.strokeRect(x,y,bw,bh);
     const text=`${label} ${(d.confidence*100).toFixed(0)}%`;
     ctx.font=`${Math.max(14,w/55)}px Arial`;
     const tw=ctx.measureText(text).width+14, ty=Math.max(0,y-27);
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
-    if(violation) alerts.push(label.replaceAll('_',' ').toUpperCase());
+    if(violation) alerts.push(label);
   });
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
-    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} detected. Please verify the highlighted person and required protective equipment.`
-    :detections.length
-      ?`PPE model detections: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}`
-      :'No PPE objects confidently detected in this frame. Keep the person fully visible and well lit.';
-  $('visionEngineStatus').textContent='LIVE PPE YOLO · LOCAL INFERENCE';
-  $('cameraFps').textContent=`${detections.length} DETECTIONS`;
+    ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} detected. Please verify the person and correct the missing PPE.`
+    :selected.length
+      ?`Detected supported PPE: ${selected.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. This does not confirm that all required PPE is correctly worn.`
+      :'No goggles, gloves or mask classes were detected confidently in this frame. This is not proof of PPE compliance; keep the face and hands visible and well lit.';
+  $('visionEngineStatus').textContent='LIVE PPE YOLO · GOGGLES / GLOVES / MASK';
+  $('cameraFps').textContent=`${selected.length} PPE DETECTIONS`;
 }
 async function runDetection(){
   if(!activeCameraStream)return;
@@ -202,12 +214,12 @@ async function startCamera(){
     toast('Mac laptop camera connected.');
     try {
       await loadObjectModel();
-      status.textContent='Mac webcam + object detection active';
-      $('demoAlert').textContent='Live object detection is active. Green boxes mark objects recognised by the general model, not lab-safety violations.';
+      status.textContent='Mac webcam + PPE detection active';
+      $('demoAlert').textContent='Live PPE analysis is active for safety goggles, gloves and face masks. Red boxes indicate a model-predicted missing-PPE class; verify every alert visually.';
       runDetection();
     } catch(modelErr) {
-      status.textContent='Camera live · AI model unavailable';
-      $('demoAlert').textContent='Camera is working, but the AI model could not load. Check internet access and refresh.';
+      status.textContent='Camera live · PPE model unavailable';
+      $('demoAlert').textContent='The camera is working, but the server could not load the PPE model: '+modelErr.message;
       $('visionEngineStatus').textContent='LIVE CAMERA · AI MODEL UNAVAILABLE';
     }
   } catch(err) {
