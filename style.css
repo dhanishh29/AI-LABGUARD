@@ -56,3 +56,13 @@
 .developer-meta b{display:block;font:600 10px Manrope;line-height:1.5;color:#f3f7f6;overflow-wrap:anywhere}
 @media(max-width:900px){.developer-card{grid-template-columns:1fr}.developer-meta{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.brand-logo{width:38px;height:38px;flex-basis:38px}.about-mark{width:78px;height:78px;flex-basis:78px}.about-mark img{border-radius:17px}.developer-card{padding:17px;gap:17px}.developer-meta{grid-template-columns:1fr}.developer-meta>div{padding:11px 12px}}
+
+/* PPE violation categories shown above the live incident log */
+.ppe-record-strip{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 10px;padding:13px 15px;background:#fff;border:1px solid #e8e8e5;border-radius:4px}
+.ppe-record-intro{min-width:190px}
+.ppe-record-intro b{display:block;font:8px "DM Mono";letter-spacing:.12em;color:#555}
+.ppe-record-intro span{display:block;margin-top:5px;font-size:8px;line-height:1.5;color:#999}
+.ppe-record-tags{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.ppe-record-tag{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #f0d7d4;background:#fbf2f1;border-radius:3px;color:#9b4e47;font:8px "DM Mono";letter-spacing:.04em;white-space:nowrap}
+.ppe-record-tag:before{content:"";width:5px;height:5px;border-radius:50%;background:#bd665d}
+@media(max-width:900px){.ppe-record-strip{align-items:flex-start;flex-direction:column;gap:10px}.ppe-record-tags{justify-content:flex-start}}
