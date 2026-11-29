@@ -247,8 +247,8 @@ function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
     ctx.fillRect(x,ty,tw,25);ctx.fillStyle='#101010';ctx.fillText(text,x+7,ty+18);
     if(violation)alerts.push(label);
   });
-  const topScores=Object.entries(bestScores||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const scoreText=topScores.map(([label,score])=>`${label} ${(score*100).toFixed(1)}%`).join(' · ');
+  const scoreOrder=['Gloves','NO-Gloves','Goggles','NO-Goggles','Mask','NO-Mask'];
+  const scoreText=scoreOrder.map(label=>`${label}: ${((bestScores||{})[label]||0)*100 .toFixed(1)}%`).join(' | ');
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
     ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and correct missing PPE. ${inferenceMs.toFixed(0)} ms/frame.`
