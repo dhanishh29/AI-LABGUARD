@@ -352,7 +352,7 @@ async function startCamera(){
     $('visionEngineStatus').textContent='RETRYING PPE MODEL LOAD';
     try{
       await loadObjectModel();
-      status.textContent='Webcam + on-device PPE detection active';
+      status.textContent='Mac webcam + on-device PPE detection active';
       $('demoAlert').textContent='Browser AI is ready for goggles, masks, gloves, hardhats and safety vests. Frames stay on this device. Red boxes are predicted missing-PPE classes and must be visually verified.';
       $('startCamera').disabled=true;
       runDetection();
@@ -376,11 +376,9 @@ async function startCamera(){
     return;
   }
 
-  let modelLoadTask=null;
-  // Stage 1: obtain and display the webcam. Start model loading as soon as
-  // permission is granted, overlapping model startup with video preparation.
+  // Stage 1: obtain and display the webcam. Model errors must not close the camera.
   try{
-    status.textContent='Requesting webcam permission…';
+    status.textContent='Requesting Mac webcam permission…';
     $('cameraMessage').textContent='Waiting for camera permission…';
     let stream;
     try{
@@ -402,16 +400,8 @@ async function startCamera(){
     $('cameraFps').textContent='LIVE';
     $('startCamera').disabled=true;
     $('stopCamera').disabled=false;
-    $('visionEngineStatus').textContent='LIVE CAMERA · PREPARING ON-DEVICE AI';
-    status.textContent='Camera connected · preparing video and AI model…';
-
-    // Convert failures to a result immediately so a slow model download
-    // cannot create an unhandled promise rejection while the camera starts.
-    modelLoadTask=loadObjectModel().then(
-      ()=>({ok:true}),
-      error=>({ok:false,error})
-    );
-
+    $('visionEngineStatus').textContent='LIVE CAMERA · LOADING ON-DEVICE AI';
+    status.textContent='Mac webcam connected · waiting for video…';
     await new Promise((resolve,reject)=>{
       if(video.readyState>=2&&video.videoWidth)return resolve();
       const timeout=setTimeout(()=>reject(new Error('Camera connected but no video frames arrived. Check macOS camera permission and close other camera apps.')),10000);
@@ -419,8 +409,8 @@ async function startCamera(){
       video.onerror=()=>{clearTimeout(timeout);reject(new Error('The browser could not read the webcam stream.'));};
     });
     await video.play();
-    status.textContent='Camera live · finalizing PPE model…';
-    toast('Webcam connected. Preparing AI detection.');
+    status.textContent='Camera live · loading PPE model in this browser…';
+    toast('Mac laptop camera connected.');
   }catch(cameraErr){
     if(activeCameraStream){activeCameraStream.getTracks().forEach(t=>t.stop());activeCameraStream=null;}
     $('cameraScreen').classList.remove('camera-active');
@@ -430,9 +420,9 @@ async function startCamera(){
     $('stopCamera').disabled=true;
     let message='Camera could not start: '+(cameraErr.message||cameraErr.name||'unknown error');
     if(cameraErr.name==='NotAllowedError'||cameraErr.name==='PermissionDeniedError'){
-      message='Camera permission denied. In Chrome site settings, set Camera to Allow. On Mac, System Settings → Privacy & Security → Camera → enable your browser.';
+      message='Camera permission denied. In Chrome site settings, set Camera to Allow. On Mac, System Settings → Privacy & Security → Camera → enable Google Chrome.';
     }else if(cameraErr.name==='NotFoundError'||cameraErr.name==='DevicesNotFoundError'){
-      message='No camera found. Check the laptop camera or connect a USB webcam.';
+      message='No camera found. Check the Mac camera or connect a USB webcam.';
     }else if(cameraErr.name==='NotReadableError'||cameraErr.name==='TrackStartError'){
       message='Camera is busy. Quit FaceTime, Photo Booth, Zoom, Teams and other apps using the camera, then retry.';
     }
@@ -440,24 +430,22 @@ async function startCamera(){
     $('cameraHelp').textContent=message;
     status.textContent=message;
     $('visionEngineStatus').textContent='CAMERA NOT READY';
-    toast('Unable to open webcam.');
+    toast('Unable to open Mac webcam.');
     return;
   }
 
-  // Stage 2: the model has been loading while the camera was preparing.
-  // Keep the live video available even if model download or initialization fails.
+  // Stage 2: load the ONNX model. Keep the live camera open if this fails.
   $('demoAlert').className='demo-alert';
-  $('demoAlert').textContent='Camera is live. Preparing the PPE model (~43 MB) in this browser…';
-  $('visionEngineStatus').textContent='CAMERA LIVE · FINALIZING PPE MODEL';
-  const modelResult=await modelLoadTask;
-  if(modelResult&&modelResult.ok){
-    status.textContent='Webcam + on-device PPE detection active';
+  $('demoAlert').textContent='Camera is live. Downloading the PPE model (~43 MB) into this browser…';
+  $('visionEngineStatus').textContent='CAMERA LIVE · DOWNLOADING PPE MODEL';
+  try{
+    await loadObjectModel();
+    status.textContent='Mac webcam + on-device PPE detection active';
     $('demoAlert').textContent='Browser AI is ready for goggles, masks, gloves, hardhats and safety vests. Frames stay on this device. Red boxes are predicted missing-PPE classes and must be visually verified.';
     $('startCamera').disabled=true;
     $('startCamera').textContent='Camera active';
     runDetection();
-  }else{
-    const modelErr=modelResult?.error||new Error('Unknown model initialization error');
+  }catch(modelErr){
     status.textContent='Camera is working · model download failed';
     $('demoAlert').className='demo-alert warning';
     $('demoAlert').textContent='Camera is ON, but the AI model did not load: '+(modelErr.message||String(modelErr))+'. Check internet access, then press Retry model.';
