@@ -148,7 +148,7 @@
               <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
               <div class="camera-center" id="cameraPlaceholder"><div class="camera-glyph">▣</div><b id="cameraMessage">Camera is off</b><span id="cameraHelp">Allow camera access to view a live feed.</span></div>
               <div class="camera-top"><span><i id="cameraLed"></i> CAMERA 01 / LAB FLOOR</span><span id="cameraSignal">CAMERA OFF</span></div>
-              <div class="camera-bottom"><span id="visionEngineStatus">ON-DEVICE PPE MODEL · NOT LOADED</span><span id="cameraFps">— FPS</span></div>
+              <div class="camera-bottom"><span id="visionEngineStatus">AI MODEL · PREPARING IN BACKGROUND</span><span id="cameraFps">— FPS</span></div>
             </div>
             <div class="camera-controls"><button class="button button-light" id="startCamera">Use laptop camera</button><button class="button button-light" id="stopCamera" disabled>Stop camera</button><span id="cameraStatusText">Use your Mac built-in FaceTime camera or connected USB webcam</span></div>
             <div class="demo-inspector">
@@ -160,7 +160,7 @@
                 <button type="button" data-vision-demo="spill">Floor spill</button>
                 <button type="button" data-vision-demo="clear">Clear sample</button>
               </div>
-              <div class="demo-alert" id="demoAlert" role="status">ONNX PPE model (~43 MB) will download into this browser when you start the camera.</div>
+              <div class="demo-alert" id="demoAlert" role="status">AI model is preparing in the background. The first visit downloads about 43 MB; later visits can load the saved model from this device.</div>
             </div>
           </article>
           <article class="surface modules-card">
@@ -252,6 +252,6 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
-<script src="script.js?v=ppe-safe-restore-1"></script>
+<script src="script.js?v=team-ready-cache-1"></script>
 </body>
 </html>
