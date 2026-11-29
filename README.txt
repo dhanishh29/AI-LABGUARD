@@ -10,7 +10,10 @@ WHAT THE LIVE WEBCAM CHECKS
 
 HOW THE LIVE WEBCAM WORKS
 - The website is served by the lightweight Flask app.
-- When the user starts the camera, the browser downloads an ONNX PPE model (~43 MB, 896-pixel input) from Hugging Face.
+- When the dashboard opens, the browser starts preparing the ONNX PPE model (~43 MB, 896-pixel input) in the background before the camera is requested.
+- The model file is saved in that browser's IndexedDB cache. Returning visits on the same browser profile can load the saved copy and warm up inference before the camera button is pressed.
+- Each teammate/device/browser profile has its own local model cache. A first visit on a new device still needs an internet download.
+- The camera itself does NOT turn on automatically. Each user must press the camera button and grant browser camera permission.
 - ONNX Runtime Web runs inference in the visitor's browser using WebAssembly.
 - Webcam frames are processed on the visitor's device. Frames are not uploaded to the Render server.
 - Green boxes are model detections for PPE items; red boxes are model-predicted missing-PPE classes.
@@ -34,7 +37,9 @@ ONE-TIME SETUP ON MAC
 7. Allow Chrome camera access. Keep the browser online while the ONNX model and ONNX Runtime Web are downloaded.
 
 NEXT TIME
-- Run start-mac.command again. The browser may use its normal cache for previously downloaded model files.
+- Run start-mac.command again, or reopen the public website.
+- The dashboard preloads the AI model in the background. A saved IndexedDB model copy can avoid downloading the 43 MB file again on the same browser profile.
+- Private browsing, clearing site data, browser storage eviction, or using a different device/browser can require another download.
 - The model is downloaded by the browser, not by the Flask server.
 
 IMPORTANT
@@ -44,7 +49,7 @@ IMPORTANT
 - Keep the Terminal window open while using the local website.
 - Public website: https://ai-labguard.onrender.com/
 - Render now serves the site only. It no longer loads PyTorch or runs YOLO inference, avoiding the previous 512 MB Render memory failure.
-- First model load may take time because the browser downloads an ONNX file of about 43 MB.
+- The first visit on each device/browser profile may take time because the browser downloads an ONNX file of about 43 MB and warms up the model in the background.
 - ONNX Runtime Web is loaded from jsDelivr; the ONNX model is loaded from Hugging Face. Internet access is required on first load.
 - The browser must support WebAssembly. Use a recent Chrome or Edge browser for best compatibility.
 
