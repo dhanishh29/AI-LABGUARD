@@ -11,7 +11,7 @@ WHAT THE LIVE WEBCAM CHECKS
 
 HOW THE LIVE WEBCAM WORKS
 - The website is served by the lightweight Flask app.
-- When the user starts the camera, the browser downloads an ONNX PPE model (~43 MB, 640-pixel input) from Hugging Face.
+- When the user starts the camera, the browser downloads an ONNX PPE model (~43 MB, 896-pixel input) from Hugging Face.
 - ONNX Runtime Web runs inference in the visitor's browser using WebAssembly.
 - Webcam frames are processed on the visitor's device. Frames are not uploaded to the Render server.
 - Green boxes are model detections for PPE items; red boxes are model-predicted missing-PPE classes.
@@ -19,7 +19,7 @@ HOW THE LIVE WEBCAM WORKS
 
 MODEL ATTRIBUTION AND LIMITATIONS
 - Model: SafetyVision YOLOv8 PPE Detection v2 by ayushgupta7777.
-- ONNX file: v2/best_640.onnx from https://huggingface.co/ayushgupta7777/safetyvision-yolov8
+- ONNX file: v2/best_896.onnx from https://huggingface.co/ayushgupta7777/safetyvision-yolov8
 - Model card licence: AGPL-3.0. See MODEL-ATTRIBUTION.txt and the upstream model card before redistribution or modification.
 - The upstream model was evaluated on construction/industrial PPE imagery, not on this laboratory webcam. Its published metrics are not a guarantee of performance in your lab.
 - Detection of mask presence/absence is especially sensitive to face angle, resolution, lighting and occlusion.
