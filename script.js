@@ -248,13 +248,13 @@ function drawObjectPredictions(detections,bestScores,inferenceMs,outputShape){
     if(violation)alerts.push(label);
   });
   const scoreOrder=['Gloves','NO-Gloves','Goggles','NO-Goggles','Mask','NO-Mask'];
-  const scoreText=scoreOrder.map(label=>`${label}: ${((bestScores||{})[label]||0)*100 .toFixed(1)}%`).join(' | ');
+  const scoreText=scoreOrder.map(label=>`${label}: ${(((bestScores||{})[label]||0)*100).toFixed(1)}%`).join(' | ');
   $('demoAlert').className='demo-alert'+(alerts.length?' danger':'');
   $('demoAlert').textContent=alerts.length
     ?`PPE WARNING: ${[...new Set(alerts)].join(', ')} predicted. Verify the highlighted area and correct missing PPE. ${inferenceMs.toFixed(0)} ms/frame.`
     :detections.length
-      ?`Supported PPE detections: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. ${inferenceMs.toFixed(0)} ms/frame. A detected item does not confirm overall compliance.`
-      :`AI inference is running, but no PPE box reached the 20% threshold. Highest class scores: ${scoreText||'not available'}. Output: ${outputShape}. This is not proof of compliance.`;
+      ?`Supported PPE detections: ${detections.map(d=>`${d.label} ${(d.confidence*100).toFixed(0)}%`).join(' · ')}. Class scores — ${scoreText}. ${inferenceMs.toFixed(0)} ms/frame. A detected item does not confirm overall compliance.`
+      :`AI inference is running, but no PPE box reached its class-specific threshold. Class scores — ${scoreText}. Output: ${outputShape}. This is not proof of compliance.`;
   $('visionEngineStatus').textContent='ON-DEVICE PPE INFERENCE · GOGGLES / GLOVES / MASK';
   $('cameraFps').textContent=`${detections.length} BOXES · ${inferenceMs.toFixed(0)} ms`;
 }
