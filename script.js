@@ -157,33 +157,146 @@ const PPE_CLASSES=[
 // they cannot suppress a PPE label at the same YOLO anchor.
 const PPE_CLASS_IDS=new Set([1,2,3,4,5,6,7,8,9,12]);
 
+const PPE_MODEL_CACHE_DB='ai-labguard-cache-v1';
+const PPE_MODEL_CACHE_STORE='models';
+const PPE_MODEL_CACHE_KEY='safetyvision-yolov8-ppe-v2-best-896';
+let objectModelLoadPromise=null;
+let objectModelWarmupPromise=null;
+
+function openPPEModelCache(){
+  return new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window))return reject(new Error('IndexedDB is unavailable'));
+    const request=indexedDB.open(PPE_MODEL_CACHE_DB,1);
+    request.onupgradeneeded=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains(PPE_MODEL_CACHE_STORE))db.createObjectStore(PPE_MODEL_CACHE_STORE);
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error('Could not open local model cache'));
+    request.onblocked=()=>reject(new Error('Local model cache is blocked by another tab'));
+  });
+}
+async function readCachedPPEModel(){
+  const db=await openPPEModelCache();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(PPE_MODEL_CACHE_STORE,'readonly');
+    const request=tx.objectStore(PPE_MODEL_CACHE_STORE).get(PPE_MODEL_CACHE_KEY);
+    request.onsuccess=()=>resolve(request.result?new Uint8Array(request.result):null);
+    request.onerror=()=>reject(request.error||new Error('Could not read local model cache'));
+    tx.oncomplete=()=>db.close();
+    tx.onerror=()=>{db.close();reject(tx.error||new Error('Local cache read failed'))};
+  });
+}
+async function writeCachedPPEModel(modelBytes){
+  const db=await openPPEModelCache();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(PPE_MODEL_CACHE_STORE,'readwrite');
+    tx.objectStore(PPE_MODEL_CACHE_STORE).put(modelBytes.buffer.slice(
+      modelBytes.byteOffset,modelBytes.byteOffset+modelBytes.byteLength
+    ),PPE_MODEL_CACHE_KEY);
+    tx.oncomplete=()=>{db.close();resolve(true)};
+    tx.onerror=()=>{db.close();reject(tx.error||new Error('Could not save model locally'))};
+    tx.onabort=()=>{db.close();reject(tx.error||new Error('Local model cache write was aborted'))};
+  });
+}
+
 async function loadObjectModel(){
   if(objectModel)return true;
-  if(!window.ort)throw new Error('ONNX Runtime Web did not load. Check your internet connection and refresh.');
-  const ort=window.ort;
-  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-  ort.env.wasm.numThreads=1;
-  ort.env.wasm.proxy=false;
-  $('demoAlert').textContent='Downloading the PPE ONNX model (~43 MB) to this browser…';
-  $('visionEngineStatus').textContent='DOWNLOADING ON-DEVICE PPE MODEL';
-  const response=await fetch(PPE_MODEL_URL,{mode:'cors',cache:'force-cache'});
-  if(!response.ok)throw new Error('Could not download the PPE model (HTTP '+response.status+').');
-  const modelBytes=new Uint8Array(await response.arrayBuffer());
-  objectModel=await ort.InferenceSession.create(modelBytes,{
-    executionProviders:['wasm'],
-    graphOptimizationLevel:'all',
-    executionMode:'sequential',
-    intraOpNumThreads:1
-  });
-  if(!objectModel.inputNames.length||!objectModel.outputNames.length){
+  if(objectModelLoadPromise)return objectModelLoadPromise;
+  objectModelLoadPromise=(async()=>{
+    if(!window.ort)throw new Error('ONNX Runtime Web did not load. Check your internet connection and refresh.');
+    const ort=window.ort;
+    ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+    ort.env.wasm.numThreads=1;
+    ort.env.wasm.proxy=false;
+
+    let modelBytes=null,cacheHit=false;
+    try{
+      modelBytes=await readCachedPPEModel();
+      cacheHit=!!modelBytes;
+    }catch(cacheError){
+      // Local caching is an optimization only. Continue with a network download.
+      console.warn('AI-LABGUARD local model cache unavailable:',cacheError);
+    }
+
+    if(modelBytes){
+      $('demoAlert').textContent='Loading the saved PPE model from this device…';
+      $('visionEngineStatus').textContent='LOADING SAVED ON-DEVICE PPE MODEL';
+    }else{
+      $('demoAlert').textContent='Downloading the PPE ONNX model (~43 MB) to this browser for first-time setup…';
+      $('visionEngineStatus').textContent='DOWNLOADING ON-DEVICE PPE MODEL';
+      const response=await fetch(PPE_MODEL_URL,{mode:'cors',cache:'force-cache'});
+      if(!response.ok)throw new Error('Could not download the PPE model (HTTP '+response.status+').');
+      modelBytes=new Uint8Array(await response.arrayBuffer());
+      if(modelBytes.byteLength<1024*1024)throw new Error('The downloaded PPE model file is incomplete or invalid.');
+      try{
+        await writeCachedPPEModel(modelBytes);
+        console.info('AI-LABGUARD PPE model saved for future visits.');
+      }catch(cacheError){
+        console.warn('AI-LABGUARD could not save the model locally:',cacheError);
+      }
+    }
+
+    objectModel=await ort.InferenceSession.create(modelBytes,{
+      executionProviders:['wasm'],
+      graphOptimizationLevel:'all',
+      executionMode:'sequential',
+      intraOpNumThreads:1
+    });
+    if(!objectModel.inputNames.length||!objectModel.outputNames.length){
+      objectModel=null;
+      throw new Error('The downloaded ONNX model has no usable input or output.');
+    }
+    inferenceCanvas=document.createElement('canvas');
+    inferenceCanvas.width=PPE_MODEL_SIZE;
+    inferenceCanvas.height=PPE_MODEL_SIZE;
+    $('visionEngineStatus').textContent=cacheHit?'SAVED PPE MODEL LOADED':'ON-DEVICE PPE MODEL LOADED';
+    return true;
+  })();
+  try{
+    return await objectModelLoadPromise;
+  }catch(error){
     objectModel=null;
-    throw new Error('The downloaded ONNX model has no usable input or output.');
+    objectModelLoadPromise=null;
+    throw error;
   }
-  inferenceCanvas=document.createElement('canvas');
-  inferenceCanvas.width=PPE_MODEL_SIZE;
-  inferenceCanvas.height=PPE_MODEL_SIZE;
-  $('visionEngineStatus').textContent='ON-DEVICE ONNX PPE MODEL READY';
-  return true;
+}
+
+async function warmUpPPEModel(){
+  if(!objectModel)return false;
+  if(objectModelWarmupPromise)return objectModelWarmupPromise;
+  objectModelWarmupPromise=(async()=>{
+    $('visionEngineStatus').textContent='WARMING UP AI INFERENCE';
+    const values=new Float32Array(3*PPE_MODEL_SIZE*PPE_MODEL_SIZE);
+    const input=new window.ort.Tensor('float32',values,[1,3,PPE_MODEL_SIZE,PPE_MODEL_SIZE]);
+    const output=await objectModel.run({[objectModel.inputNames[0]]:input});
+    if(!output||!Object.keys(output).length)throw new Error('The PPE model warm-up returned no output.');
+    $('visionEngineStatus').textContent='AI MODEL READY · WEBCAM CAN START';
+    return true;
+  })();
+  try{
+    return await objectModelWarmupPromise;
+  }catch(error){
+    objectModelWarmupPromise=null;
+    throw error;
+  }
+}
+
+async function preloadPPEModel(){
+  try{
+    $('visionEngineStatus').textContent='PREPARING AI MODEL IN BACKGROUND';
+    $('demoAlert').className='demo-alert';
+    $('demoAlert').textContent='Preparing the AI model in the background. First visit downloads about 43 MB; later visits can load the saved copy from this device.';
+    await loadObjectModel();
+    await warmUpPPEModel();
+    $('visionEngineStatus').textContent='AI MODEL READY · WEBCAM CAN START';
+    $('demoAlert').className='demo-alert';
+    $('demoAlert').textContent='AI model is ready. Select “Use laptop camera” and allow camera access to begin PPE monitoring. The model is saved on this device for future visits.';
+  }catch(error){
+    $('visionEngineStatus').textContent='AI MODEL NEEDS INTERNET / RETRY';
+    $('demoAlert').className='demo-alert warning';
+    $('demoAlert').textContent='AI model is not ready yet: '+(error.message||String(error))+'. Check the internet connection, then select Use laptop camera to retry.';
+  }
 }
 
 function preparePPEInput(video){
@@ -352,6 +465,7 @@ async function startCamera(){
     $('visionEngineStatus').textContent='RETRYING PPE MODEL LOAD';
     try{
       await loadObjectModel();
+      await warmUpPPEModel();
       status.textContent='Mac webcam + on-device PPE detection active';
       $('demoAlert').textContent='Browser AI is ready for goggles, masks, gloves, hardhats and safety vests. Frames stay on this device. Red boxes are predicted missing-PPE classes and must be visually verified.';
       $('startCamera').disabled=true;
@@ -440,6 +554,7 @@ async function startCamera(){
   $('visionEngineStatus').textContent='CAMERA LIVE · DOWNLOADING PPE MODEL';
   try{
     await loadObjectModel();
+    await warmUpPPEModel();
     status.textContent='Mac webcam + on-device PPE detection active';
     $('demoAlert').textContent='Browser AI is ready for goggles, masks, gloves, hardhats and safety vests. Frames stay on this device. Red boxes are predicted missing-PPE classes and must be visually verified.';
     $('startCamera').disabled=true;
@@ -517,3 +632,5 @@ const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(ent
 document.querySelectorAll('section[id]').forEach(s=>observer.observe(s));
 $('dateLabel').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}).toUpperCase();
 updateClock();setInterval(updateClock,1000);render();renderEvents();timer=setInterval(tick,2500);
+// Warm and cache the PPE model as soon as the dashboard opens, without opening the webcam.
+setTimeout(()=>{preloadPPEModel()},900);
