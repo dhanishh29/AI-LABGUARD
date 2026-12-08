@@ -19,14 +19,6 @@ HOW THE LIVE WEBCAM WORKS
 - Green boxes are model detections for PPE items; red boxes are model-predicted missing-PPE classes.
 - The model uses class-specific thresholds and may miss PPE or produce false alerts. An empty frame result is NOT proof that PPE is compliant.
 
-MODEL ATTRIBUTION AND LIMITATIONS
-- Model: SafetyVision YOLOv8 PPE Detection v2 by ayushgupta7777.
-- ONNX file: v2/best_896.onnx from https://huggingface.co/ayushgupta7777/safetyvision-yolov8
-- Model card licence: AGPL-3.0. See MODEL-ATTRIBUTION.txt and the upstream model card before redistribution or modification.
-- The upstream model was evaluated on construction/industrial PPE imagery, not on this laboratory webcam. Its published metrics are not a guarantee of performance in your lab.
-- Detection of mask presence/absence is especially sensitive to face angle, resolution, lighting and occlusion.
-- This academic prototype is for demonstration and human review only. It is not a certified safety system and must not be used as the sole basis for safety decisions.
-
 ONE-TIME SETUP ON MAC
 1. Extract the project ZIP or clone the GitHub repository.
 2. Open the project folder in Finder.
