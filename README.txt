@@ -36,8 +36,7 @@ NEXT TIME
 
 IMPORTANT
 - Do NOT use VS Code Live Server for this Flask edition.
-- Do NOT double-click index.html.
-- Local website: http://127.0.0.1:5000.
+- Do NOT double-click index.html
 - Keep the Terminal window open while using the local website.
 - Public website: https://ai-labguard.onrender.com/
 - Render now serves the site only. It no longer loads PyTorch or runs YOLO inference, avoiding the previous 512 MB Render memory failure.
